@@ -813,7 +813,7 @@ export default function EstateManagementPage() {
       id: "3668ef06-ca44-...",
       shortId: "3668ef06-ca44-...",
       name: "Admiral Holdo",
-      executors: [],
+      executors: ["Admiral Solo"],
       status: "Active",
       createdAt: "09/22/2023",
       assignedTo: "None assigned",
