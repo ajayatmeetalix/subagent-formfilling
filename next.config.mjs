@@ -6,7 +6,15 @@ const nextConfig = {
   images: {
     unoptimized: true,
   },
- 
+  async redirects() {
+    return [
+      {
+        source: '/',
+        destination: '/probate-research',
+        permanent: false,
+      },
+    ]
+  },
 }
 
 export default nextConfig
