@@ -16,6 +16,8 @@ import {
   Lightbulb,
   Info,
   Eye,
+  Map,
+  Scale,
 } from "lucide-react"
 import * as ScrollArea from "@radix-ui/react-scroll-area"
 import { cleanUrl, formatProse } from "@/lib/jurisdictionUtils"
@@ -140,10 +142,11 @@ export function InstitutionDetailPanel({ institution }: Props) {
           )}
 
           {/* State considerations */}
-          {institution.state_considerations && (
-            <ProseCard
-              title="State Considerations"
+          {(institution.state_considerations || institution.state_table) && (
+            <StateConsiderationsCard
               text={institution.state_considerations}
+              table={institution.state_table}
+              institutionName={institution.institution_name}
             />
           )}
 
@@ -557,6 +560,345 @@ function speedDotClass(speed: TimelineSpeed): string {
     case "slow":
       return "bg-muted-foreground/60"
   }
+}
+
+/* -------------------------------------------------------------------------- */
+/*  State Considerations                                                      */
+/* -------------------------------------------------------------------------- */
+
+function StateConsiderationsCard({
+  text,
+  table,
+  institutionName,
+}: {
+  text: string
+  table: string
+  institutionName: string
+}) {
+  const parsed = parseStateConsiderations(text, institutionName)
+  const stateTable = parseStateTable(table)
+
+  // Nothing to render — bail out rather than showing an empty card.
+  if (
+    !parsed.intro &&
+    parsed.blocks.length === 0 &&
+    stateTable.rows.length === 0 &&
+    !parsed.cta
+  ) {
+    return null
+  }
+
+  return (
+    <section className="border border-border rounded-xl px-5 py-5 bg-card shadow-[0_1px_0_0_rgba(0,0,0,0.02)]">
+      <header className="flex items-center justify-between gap-3 mb-4">
+        <div className="flex items-center gap-2 min-w-0">
+          <span
+            aria-hidden="true"
+            className="inline-block h-3.5 w-[3px] rounded-full bg-muted-foreground/40"
+          />
+          <h3 className="text-[11px] font-semibold text-muted-foreground uppercase tracking-[0.14em] flex items-center gap-1.5">
+            <Scale size={14} />
+            State Considerations
+          </h3>
+        </div>
+        {stateTable.rows.length > 0 && (
+          <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">
+            {stateTable.rows.length}{" "}
+            {stateTable.rows.length === 1 ? "state" : "states"}
+          </span>
+        )}
+      </header>
+
+      {parsed.intro && (
+        <p className="text-[14px] leading-6 text-foreground/85 mb-4">
+          {parsed.intro}
+        </p>
+      )}
+
+      {parsed.blocks.length > 0 && (
+        <dl className="flex flex-col gap-2.5 mb-4">
+          {parsed.blocks.map((b, i) => (
+            <div
+              key={i}
+              className="rounded-lg border border-border/70 bg-background/60 px-4 py-3.5"
+            >
+              <dt className="text-[13px] font-semibold text-foreground leading-snug tracking-tight">
+                {b.label}
+              </dt>
+              <dd className="mt-1.5 flex flex-col gap-1.5">
+                {b.body.map((p, j) => (
+                  <p
+                    key={j}
+                    className="text-[14px] leading-6 text-foreground/80"
+                  >
+                    {p}
+                  </p>
+                ))}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+
+      {stateTable.rows.length > 0 && (
+        <StateTable headers={stateTable.headers} rows={stateTable.rows} />
+      )}
+
+      {parsed.cta && (
+        <div className="mt-4 flex items-start gap-2.5 rounded-lg border border-border/70 bg-muted/40 px-3.5 py-3">
+          <Map
+            size={14}
+            className="text-muted-foreground shrink-0 mt-0.5"
+            aria-hidden="true"
+          />
+          <p className="text-[13px] leading-6 text-foreground/85">
+            {parsed.cta}
+          </p>
+        </div>
+      )}
+    </section>
+  )
+}
+
+function StateTable({
+  headers,
+  rows,
+}: {
+  headers: string[]
+  rows: string[][]
+}) {
+  if (rows.length === 0) return null
+  const firstHeader = headers[0] ?? "State"
+  const detailHeaders = headers.slice(1)
+
+  return (
+    <div className="rounded-lg border border-border/70 bg-background/60 overflow-hidden">
+      <div className="px-4 py-2.5 border-b border-border/70 bg-muted/40 flex items-center gap-2">
+        <Map
+          size={13}
+          className="text-muted-foreground shrink-0"
+          aria-hidden="true"
+        />
+        <h4 className="text-[11px] font-semibold text-muted-foreground uppercase tracking-[0.12em]">
+          Key State Variations
+        </h4>
+      </div>
+
+      {/* Desktop: data table */}
+      <div className="hidden md:block">
+        <table className="w-full border-collapse text-[13px]">
+          <thead>
+            <tr className="border-b border-border/70 bg-muted/20">
+              {headers.map((h, i) => (
+                <th
+                  key={i}
+                  className="px-4 py-2 text-left text-[11px] font-semibold text-muted-foreground uppercase tracking-[0.08em]"
+                >
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r, i) => (
+              <tr
+                key={i}
+                className="border-b border-border/60 last:border-b-0 align-top"
+              >
+                {r.map((cell, j) => (
+                  <td
+                    key={j}
+                    className={
+                      "px-4 py-3 leading-6 " +
+                      (j === 0
+                        ? "font-semibold text-foreground whitespace-nowrap"
+                        : "text-foreground/80")
+                    }
+                  >
+                    {cell || "—"}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Mobile: stacked definition cards per state */}
+      <ul className="md:hidden divide-y divide-border/60">
+        {rows.map((r, i) => (
+          <li key={i} className="px-4 py-3">
+            <p className="text-[13px] font-semibold text-foreground leading-snug mb-1.5">
+              {r[0] ?? "—"}
+            </p>
+            <dl className="flex flex-col gap-1">
+              {r.slice(1).map((cell, j) => (
+                <div key={j} className="flex items-start gap-2">
+                  <dt className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground shrink-0 w-[110px] pt-0.5">
+                    {detailHeaders[j] ?? ""}
+                  </dt>
+                  <dd className="text-[13px] leading-6 text-foreground/80 min-w-0">
+                    {cell || "—"}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            <span className="sr-only">{firstHeader}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+type StateBlock = { label: string; body: string[] }
+type StateParse = {
+  intro: string
+  blocks: StateBlock[]
+  cta: string
+}
+
+/**
+ * Parse the scraped `state_considerations` prose into structured
+ * intro / labeled blocks / closing CTA.
+ *
+ * Observed shape across institutions:
+ *   "State Considerations How Your State Affects the {Brand} Process
+ *    {Brand} operates nationally, ... Label A: body. Label B: body.
+ *    Label C: body. Key State Variations {inline table dump}
+ *    For detailed probate requirements, see our state and county
+ *    probate guides."
+ *
+ * Algorithm:
+ *   1. Strip the duplicated "State Considerations" header and the
+ *      "How Your State Affects the X Process" sub-header (the scrape
+ *      echoes both).
+ *   2. Cut off the inline "Key State Variations" table dump — we
+ *      already render it from the structured `state_table` field.
+ *   3. Extract the closing "For detailed probate requirements…" CTA.
+ *   4. Scan what remains for Label-Case-Words followed by ":" at a
+ *      sentence boundary. Those positions split the text into intro
+ *      + labeled blocks.
+ */
+function parseStateConsiderations(
+  raw: string,
+  institutionName: string
+): StateParse {
+  const empty: StateParse = { intro: "", blocks: [], cta: "" }
+  if (!raw) return empty
+  let text = raw.replace(/\s+/g, " ").trim()
+
+  // 1. Strip duplicated heading lines.
+  text = text.replace(/^state considerations\s*[:\-]?\s*/i, "").trim()
+  // "How Your State Affects the {Brand} Process" — brand is variable,
+  // so match non-greedily up to " Process".
+  text = text.replace(
+    /^how your state affects (?:the\s+)?[^:]+?\bprocess\b\s*/i,
+    ""
+  )
+
+  // 2. Remove the inline "Key State Variations" table dump. It extends
+  //    from that marker up to either the closing CTA or end of text.
+  const keyIdx = text.search(/\bkey state variations\b/i)
+  const ctaRe =
+    /\bfor\s+(?:detailed\s+)?probate\s+(?:requirements|information|laws|rules)[^.]*\.\s*$/i
+  const ctaMatch = text.match(ctaRe)
+  let cta = ""
+  if (ctaMatch) {
+    cta = ctaMatch[0].trim()
+    // Drop a trailing period artifact like " probate guides ."
+    text = text.slice(0, ctaMatch.index).trim()
+  }
+  if (keyIdx !== -1) {
+    text = text.slice(0, keyIdx).trim()
+  }
+
+  // 3. Find labeled blocks. A label is 1-6 Title-Case words (spaces and
+  //    "&" allowed), directly preceded by a sentence boundary or the
+  //    start of the text, directly followed by ": ".
+  const labels = findStateLabels(text)
+
+  if (labels.length === 0) {
+    return { intro: text.trim(), blocks: [], cta }
+  }
+
+  const intro = text.slice(0, labels[0].start).trim()
+  const blocks: StateBlock[] = []
+  for (let i = 0; i < labels.length; i++) {
+    const cur = labels[i]
+    const next = labels[i + 1]
+    const bodyRaw = text
+      .slice(cur.colonEnd, next ? next.start : text.length)
+      .trim()
+    const body = formatProse(bodyRaw)
+    blocks.push({ label: cur.label, body })
+  }
+
+  // The instName shows up at the front of the intro for most rows.
+  // Drop a leading duplicate subject like "Guardian Life operates..."
+  // that repeats the institution name directly after the header strip.
+  // (Kept as informational text — no further cleanup needed here.)
+  void institutionName
+
+  return { intro, blocks, cta }
+}
+
+/**
+ * Locate every "Label: " position in the text where `Label` is a
+ * 1–6 word Title-Case phrase at a sentence boundary.
+ */
+function findStateLabels(
+  text: string
+): { label: string; start: number; colonEnd: number }[] {
+  const results: { label: string; start: number; colonEnd: number }[] = []
+  // A label token: Capital letter then [a-z'-]+ or an all-caps acronym.
+  // Labels allow internal spaces, ampersands, and apostrophes.
+  // The trailing ": " is required and is NOT consumed by the label.
+  const re =
+    /(?:^|(?<=[.?!]\s))((?:[A-Z][A-Za-z'&]*(?:[- ][A-Z][A-Za-z'&]*){0,5})\??):\s/g
+  let m: RegExpExecArray | null
+  while ((m = re.exec(text)) !== null) {
+    const label = m[1].trim()
+    // Labels must be at least 3 chars and contain a letter.
+    if (label.length < 3) continue
+    // Reject all-caps single-word labels that are state abbreviations,
+    // ticker-like tokens, or Roman-numeral artifacts.
+    if (/^[A-Z]{2,5}$/.test(label)) continue
+    const start = m.index + (m[0].length - m[1].length - 2) // position of the label's first char
+    const colonEnd = m.index + m[0].length // right after ": "
+    results.push({ label, start, colonEnd })
+  }
+  return results
+}
+
+type StateTableParsed = { headers: string[]; rows: string[][] }
+
+/**
+ * Parse the scraped `state_table` pipe-delimited string into headers
+ * and rows. Same format shape as `timelines_table`:
+ *   "Header A | Header B | Header C || Row1A | Row1B | Row1C || ..."
+ * Column counts vary by institution (2–4 columns observed).
+ */
+function parseStateTable(raw: string): StateTableParsed {
+  const empty: StateTableParsed = { headers: [], rows: [] }
+  if (!raw || typeof raw !== "string") return empty
+  const segs = raw
+    .split("||")
+    .map((s) => s.trim())
+    .filter(Boolean)
+  if (segs.length < 2) return empty
+  const split = (s: string) =>
+    s.split("|").map((c) => c.trim().replace(/^["'\s]+|["'\s]+$/g, ""))
+  const headers = split(segs[0])
+  const rows: string[][] = []
+  for (let i = 1; i < segs.length; i++) {
+    const cells = split(segs[i])
+    if (cells.every((c) => !c)) continue
+    // Normalize cell count to header count.
+    while (cells.length < headers.length) cells.push("")
+    rows.push(cells.slice(0, headers.length))
+  }
+  return { headers, rows }
 }
 
 /* -------------------------------------------------------------------------- */
