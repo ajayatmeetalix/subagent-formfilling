@@ -1,6 +1,6 @@
 "use client"
 
-import { MapPin, CalendarDays } from "lucide-react"
+import { MapPin, CalendarDays, ExternalLink } from "lucide-react"
 import * as ScrollArea from "@radix-ui/react-scroll-area"
 import { slugToDisplayName, stateSlugToAbbr, cleanUrl } from "@/lib/jurisdictionUtils"
 import { QuickReferenceCard } from "./cards/QuickReferenceCard"
@@ -25,7 +25,7 @@ type Props = {
 export function CountyDetailPanel({ selectedState, selectedCounty }: Props) {
   if (!selectedCounty || !selectedState) {
     return (
-      <div className="flex flex-col items-center justify-center h-full text-[#9b9b9b]">
+      <div className="flex flex-col items-center justify-center h-full text-muted-foreground">
         <MapPin size={40} className="mb-4" />
         <p className="text-sm">Select a county to view probate details</p>
       </div>
@@ -46,22 +46,22 @@ export function CountyDetailPanel({ selectedState, selectedCounty }: Props) {
         <div className="p-6 pb-4">
           <div className="flex items-start justify-between gap-4">
             <div>
-              <h2 className="text-xl font-semibold text-[#1a1a2e]">
+              <h2 className="text-xl font-semibold text-foreground">
                 {slugToDisplayName(selectedCounty.slug)}
               </h2>
-              <p className="text-sm text-[#6b675f] mt-0.5">
+              <p className="text-sm text-muted-foreground mt-0.5">
                 {slugToDisplayName(selectedState.slug)}
                 {abbr ? ` · ${abbr}` : ""}
               </p>
             </div>
             {selectedCounty.lastUpdated && (
-              <div className="flex items-center gap-1.5 text-xs text-[#9b9b9b] shrink-0 mt-1">
+              <div className="flex items-center gap-1.5 text-xs text-muted-foreground shrink-0 mt-1">
                 <CalendarDays size={12} />
                 <span>Updated {selectedCounty.lastUpdated}</span>
               </div>
             )}
           </div>
-          <hr className="border-[#e5e5e5] mt-4" />
+          <hr className="border-border mt-4" />
         </div>
 
         {/* Cards */}
@@ -82,8 +82,8 @@ export function CountyDetailPanel({ selectedState, selectedCounty }: Props) {
 
           {/* E-Filing section */}
           {hasEfilingInfo && (
-            <div className="border border-[#e5e5e5] rounded-lg p-4 bg-white">
-              <p className="text-xs font-semibold text-[#6b675f] uppercase tracking-wide mb-3">
+            <div className="border border-border rounded-lg p-4 bg-card">
+              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">
                 E-Filing
               </p>
               <div className="flex items-center flex-wrap gap-2">
@@ -93,7 +93,7 @@ export function CountyDetailPanel({ selectedState, selectedCounty }: Props) {
                     href={efilingPortalUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-xs text-[#7c6fc4] hover:underline inline-flex items-center gap-1"
+                    className="text-xs text-primary hover:underline inline-flex items-center gap-1"
                   >
                     E-Filing Portal <ExternalLink size={11} />
                   </a>
@@ -127,9 +127,9 @@ export function CountyDetailPanel({ selectedState, selectedCounty }: Props) {
       </ScrollArea.Viewport>
       <ScrollArea.Scrollbar
         orientation="vertical"
-        className="flex select-none touch-none p-0.5 w-2 bg-transparent transition-colors hover:bg-[#f0f0f0]"
+        className="flex select-none touch-none p-0.5 w-2 bg-transparent transition-colors hover:bg-secondary"
       >
-        <ScrollArea.Thumb className="flex-1 bg-[#d0d0d0] rounded-full relative" />
+        <ScrollArea.Thumb className="flex-1 bg-muted rounded-full relative" />
       </ScrollArea.Scrollbar>
     </ScrollArea.Root>
   )

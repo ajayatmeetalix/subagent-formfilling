@@ -8,13 +8,13 @@ type Props = {
 export function EfilingChip({ efilingRequired, variant = "full" }: Props) {
   if (variant === "icon-only") {
     return efilingRequired === true ? (
-      <Zap size={12} className="text-green-600" />
+      <Zap size={12} className="text-accent-foreground" />
     ) : null
   }
 
   if (efilingRequired === true) {
     return (
-      <span className="text-xs bg-green-50 text-green-700 border border-green-200 rounded-full px-2 py-0.5 inline-flex items-center gap-1">
+      <span className="text-xs bg-accent/30 text-accent-foreground border border-accent rounded-full px-2 py-0.5 inline-flex items-center gap-1">
         <Zap size={10} />
         E-Filing Required
       </span>
@@ -23,14 +23,14 @@ export function EfilingChip({ efilingRequired, variant = "full" }: Props) {
 
   if (efilingRequired === false) {
     return (
-      <span className="text-xs border border-[#e5e5e5] rounded-full px-2 py-0.5 text-[#6b675f]">
+      <span className="text-xs border border-border rounded-full px-2 py-0.5 text-muted-foreground">
         E-Filing Not Required
       </span>
     )
   }
 
   return (
-    <span className="text-xs border border-[#e5e5e5] rounded-full px-2 py-0.5 text-[#9b9b9b]">
+    <span className="text-xs border border-border rounded-full px-2 py-0.5 text-muted-foreground">
       E-Filing Status Unknown
     </span>
   )

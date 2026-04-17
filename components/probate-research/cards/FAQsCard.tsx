@@ -27,8 +27,8 @@ export function FAQsCard({ faqs }: Props) {
   }
 
   return (
-    <div className="border border-[#e5e5e5] rounded-lg p-4 bg-white">
-      <p className="text-xs font-semibold text-[#6b675f] uppercase tracking-wide mb-3">
+    <div className="border border-border rounded-lg p-4 bg-card">
+      <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">
         FAQs
       </p>
       <div className="flex flex-col">
@@ -38,21 +38,21 @@ export function FAQsCard({ faqs }: Props) {
             <div key={i}>
               <Collapsible.Root open={isOpen} onOpenChange={() => toggle(i)}>
                 <Collapsible.Trigger asChild>
-                  <button className="flex items-start gap-2 w-full py-2 text-left hover:text-[#7c6fc4] transition-colors group">
+                  <button className="flex items-start gap-2 w-full py-2 text-left hover:text-primary transition-colors group">
                     {isOpen
-                      ? <ChevronDown size={14} className="shrink-0 mt-0.5 text-[#9b9b9b] group-hover:text-[#7c6fc4]" />
-                      : <ChevronRight size={14} className="shrink-0 mt-0.5 text-[#9b9b9b] group-hover:text-[#7c6fc4]" />
+                      ? <ChevronDown size={14} className="shrink-0 mt-0.5 text-muted-foreground group-hover:text-primary" />
+                      : <ChevronRight size={14} className="shrink-0 mt-0.5 text-muted-foreground group-hover:text-primary" />
                     }
-                    <span className="text-sm font-medium text-[#1a1a2e] group-hover:text-[#7c6fc4]">
+                    <span className="text-sm font-medium text-foreground group-hover:text-primary">
                       {faq.question}
                     </span>
                   </button>
                 </Collapsible.Trigger>
                 <Collapsible.Content>
-                  <p className="text-sm text-[#3d3d3d] pl-6 pb-2 leading-relaxed">{faq.answer}</p>
+                  <p className="text-sm text-foreground pl-6 pb-2 leading-relaxed">{faq.answer}</p>
                 </Collapsible.Content>
               </Collapsible.Root>
-              {i < faqs.length - 1 && <hr className="border-[#f0f0f0]" />}
+              {i < faqs.length - 1 && <hr className="border-secondary" />}
             </div>
           )
         })}

@@ -56,73 +56,73 @@ export default function ProbateResearchLanding() {
   }, [])
 
   return (
-    <div className="min-h-screen bg-[#f8f7f5]">
+    <div className="min-h-screen bg-secondary">
       {/* Header */}
-      <header className="bg-[#2d2d2d] text-white">
+      <header className="bg-primary text-primary-foreground">
         <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <Scale className="w-6 h-6 text-[#a99fe3]" />
-            <span className="text-lg font-semibold">Probate Research</span>
+            <Scale className="w-6 h-6 text-accent" />
+            <span className="text-lg font-semibold">Alix Probate Research</span>
           </div>
         </div>
       </header>
 
       {/* Hero Section */}
-      <section className="bg-[#2d2d2d] text-white pb-16 pt-12">
+      <section className="bg-primary text-primary-foreground pb-16 pt-12">
         <div className="max-w-4xl mx-auto px-6 text-center">
           <h1 className="text-4xl md:text-5xl font-bold tracking-tight text-balance mb-4">
             Probate Requirements by Jurisdiction
           </h1>
-          <p className="text-lg text-[#a0a0a0] max-w-2xl mx-auto mb-8 text-pretty">
+          <p className="text-lg text-primary-foreground/70 max-w-2xl mx-auto mb-8 text-pretty">
             Access comprehensive probate filing information for courts across the United States. 
             Find courthouse details, filing fees, required forms, and local requirements.
           </p>
 
           {/* Search Bar */}
           <div className="relative max-w-xl mx-auto">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-[#6b675f]" />
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
             <Input
               type="text"
               placeholder="Search by state or county name..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full h-14 pl-12 pr-4 text-base bg-white border-0 text-[#3d3d3d] placeholder:text-[#9b9b9b] rounded-xl shadow-lg"
+              className="w-full h-14 pl-12 pr-4 text-base bg-card border-0 text-foreground placeholder:text-muted-foreground rounded-xl shadow-lg"
             />
           </div>
         </div>
       </section>
 
       {/* Stats Bar */}
-      <section className="bg-white border-b border-[#e5e5e5] py-6">
+      <section className="bg-card border-b border-border py-6">
         <div className="max-w-7xl mx-auto px-6">
           <div className="flex flex-wrap justify-center gap-8 md:gap-16">
             <div className="text-center">
-              <div className="text-3xl font-bold text-[#3d3d3d]">{jurisdictionData.length}</div>
-              <div className="text-sm text-[#6b675f]">States & Territories</div>
+              <div className="text-3xl font-bold text-foreground">{jurisdictionData.length}</div>
+              <div className="text-sm text-muted-foreground">States & Territories</div>
             </div>
             <div className="text-center">
-              <div className="text-3xl font-bold text-[#3d3d3d]">{totalCounties.toLocaleString()}</div>
-              <div className="text-sm text-[#6b675f]">Counties Covered</div>
+              <div className="text-3xl font-bold text-foreground">{totalCounties.toLocaleString()}</div>
+              <div className="text-sm text-muted-foreground">Counties Covered</div>
             </div>
             <div className="text-center">
-              <div className="text-3xl font-bold text-[#3d3d3d]">50+</div>
-              <div className="text-sm text-[#6b675f]">Data Points Per County</div>
+              <div className="text-3xl font-bold text-foreground">50+</div>
+              <div className="text-sm text-muted-foreground">Data Points Per County</div>
             </div>
           </div>
         </div>
       </section>
 
       {/* Region Filter */}
-      <section className="bg-[#f0eeeb] border-b border-[#e5e5e5] py-4">
+      <section className="bg-muted border-b border-border py-4">
         <div className="max-w-7xl mx-auto px-6">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-sm text-[#6b675f] mr-2">Filter by region:</span>
+            <span className="text-sm text-muted-foreground mr-2">Filter by region:</span>
             <button
               onClick={() => setActiveRegion(null)}
               className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
                 activeRegion === null
-                  ? "bg-[#3d3d3d] text-white"
-                  : "bg-white text-[#6b675f] hover:bg-[#e5e5e5] border border-[#d0d0d0]"
+                  ? "bg-primary text-primary-foreground"
+                  : "bg-card text-muted-foreground hover:bg-border border border-border"
               }`}
             >
               All States
@@ -133,8 +133,8 @@ export default function ProbateResearchLanding() {
                 onClick={() => setActiveRegion(region)}
                 className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
                   activeRegion === region
-                    ? "bg-[#3d3d3d] text-white"
-                    : "bg-white text-[#6b675f] hover:bg-[#e5e5e5] border border-[#d0d0d0]"
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-card text-muted-foreground hover:bg-border border border-border"
                 }`}
               >
                 {region}
@@ -149,9 +149,9 @@ export default function ProbateResearchLanding() {
         <div className="max-w-7xl mx-auto px-6">
           {statesInRegion.length === 0 ? (
             <div className="text-center py-16">
-              <MapPin className="w-12 h-12 text-[#d0d0d0] mx-auto mb-4" />
-              <h3 className="text-lg font-medium text-[#3d3d3d] mb-2">No states found</h3>
-              <p className="text-[#6b675f]">Try adjusting your search or filter criteria.</p>
+              <MapPin className="w-12 h-12 text-muted mx-auto mb-4" />
+              <h3 className="text-lg font-medium text-foreground mb-2">No states found</h3>
+              <p className="text-muted-foreground">Try adjusting your search or filter criteria.</p>
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
@@ -164,9 +164,9 @@ export default function ProbateResearchLanding() {
       </section>
 
       {/* Features Section */}
-      <section className="bg-white border-t border-[#e5e5e5] py-16">
+      <section className="bg-card border-t border-border py-16">
         <div className="max-w-7xl mx-auto px-6">
-          <h2 className="text-2xl font-bold text-[#3d3d3d] text-center mb-12">
+          <h2 className="text-2xl font-bold text-foreground text-center mb-12">
             What You&apos;ll Find
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
@@ -190,9 +190,9 @@ export default function ProbateResearchLanding() {
       </section>
 
       {/* Footer */}
-      <footer className="bg-[#2d2d2d] text-[#a0a0a0] py-8">
+      <footer className="bg-primary text-primary-foreground/70 py-8">
         <div className="max-w-7xl mx-auto px-6 text-center text-sm">
-          <p>Probate Research Database</p>
+          <p className="text-primary-foreground">Alix Probate Research Database</p>
           <p className="mt-1">Data sourced from official court records and legal resources.</p>
         </div>
       </footer>
@@ -208,26 +208,26 @@ function StateCard({ state }: { state: JurisdictionState }) {
   return (
     <Link
       href={`/probate-research?state=${state.slug}`}
-      className="group bg-white rounded-xl border border-[#e5e5e5] p-5 hover:border-[#a99fe3] hover:shadow-md transition-all"
+      className="group bg-card rounded-xl border border-border p-5 hover:border-primary hover:shadow-md transition-all"
     >
       <div className="flex items-start justify-between mb-3">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 bg-[#f0eeeb] rounded-lg flex items-center justify-center text-sm font-bold text-[#6b675f] group-hover:bg-[#a99fe3]/10 group-hover:text-[#7c6fc4] transition-colors">
+          <div className="w-10 h-10 bg-secondary rounded-lg flex items-center justify-center text-sm font-bold text-muted-foreground group-hover:bg-accent group-hover:text-accent-foreground transition-colors">
             {stateAbbr}
           </div>
           <div>
-            <h3 className="font-semibold text-[#3d3d3d] group-hover:text-[#7c6fc4] transition-colors">
+            <h3 className="font-semibold text-foreground group-hover:text-primary transition-colors">
               {stateName}
             </h3>
-            <p className="text-xs text-[#9b9b9b]">
+            <p className="text-xs text-muted-foreground">
               {countyCount} {countyCount === 1 ? "county" : "counties"}
             </p>
           </div>
         </div>
-        <ChevronRight className="w-5 h-5 text-[#d0d0d0] group-hover:text-[#7c6fc4] transition-colors" />
+        <ChevronRight className="w-5 h-5 text-muted group-hover:text-primary transition-colors" />
       </div>
       {state.smallEstateThreshold && (
-        <div className="text-xs text-[#6b675f] bg-[#f8f7f5] rounded-lg px-3 py-2">
+        <div className="text-xs text-muted-foreground bg-secondary rounded-lg px-3 py-2">
           Small estate threshold: ${state.smallEstateThreshold.toLocaleString()}
         </div>
       )}
@@ -246,11 +246,11 @@ function FeatureCard({
 }) {
   return (
     <div className="text-center">
-      <div className="w-14 h-14 bg-[#f0eeeb] rounded-2xl flex items-center justify-center mx-auto mb-4 text-[#6b675f]">
+      <div className="w-14 h-14 bg-accent rounded-2xl flex items-center justify-center mx-auto mb-4 text-accent-foreground">
         {icon}
       </div>
-      <h3 className="font-semibold text-[#3d3d3d] mb-2">{title}</h3>
-      <p className="text-sm text-[#6b675f] leading-relaxed">{description}</p>
+      <h3 className="font-semibold text-foreground mb-2">{title}</h3>
+      <p className="text-sm text-muted-foreground leading-relaxed">{description}</p>
     </div>
   )
 }
