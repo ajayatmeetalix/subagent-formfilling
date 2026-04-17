@@ -818,11 +818,20 @@ function parseStateConsiderations(
   //    start of the text, directly followed by ": ".
   const labels = findStateLabels(text)
 
+  // Trim stray punctuation / whitespace artifacts left over from the
+  // header strips (e.g. Umpqua's scrape leaves a dangling "." because
+  // the "How Your State Affects…" header ended with a period).
+  const cleanIntro = (s: string): string =>
+    s
+      .replace(/^[\s.,;:!?—–\-]+/, "")
+      .replace(/[\s]+$/, "")
+      .trim()
+
   if (labels.length === 0) {
-    return { intro: text.trim(), blocks: [], cta }
+    return { intro: cleanIntro(text), blocks: [], cta }
   }
 
-  const intro = text.slice(0, labels[0].start).trim()
+  const intro = cleanIntro(text.slice(0, labels[0].start))
   const blocks: StateBlock[] = []
   for (let i = 0; i < labels.length; i++) {
     const cur = labels[i]
@@ -854,8 +863,13 @@ function findStateLabels(
   // A label token: Capital letter then [a-z'-]+ or an all-caps acronym.
   // Labels allow internal spaces, ampersands, and apostrophes.
   // The trailing ": " is required and is NOT consumed by the label.
+  // A label must sit at a sentence boundary. We accept ". ", "! ",
+  // "? ", OR ": " as the preceding boundary — the colon case captures
+  // scrapes where the intro's trailing sentence ends with a colon
+  // before the first labeled item (e.g. "...state laws impact the claim
+  // process: Interest on Claims: Many states...").
   const re =
-    /(?:^|(?<=[.?!]\s))((?:[A-Z][A-Za-z'&]*(?:[- ][A-Z][A-Za-z'&]*){0,5})\??):\s/g
+    /(?:^|(?<=[.?!:]\s))((?:[A-Z][A-Za-z'&]*(?:[- ][A-Z][A-Za-z'&]*){0,5})\??):\s/g
   let m: RegExpExecArray | null
   while ((m = re.exec(text)) !== null) {
     const label = m[1].trim()
