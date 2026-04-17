@@ -841,11 +841,14 @@ function extractTipHeadline(
     return first === first.toUpperCase() && first !== first.toLowerCase()
   }
 
-  // Headlines often contain quoted phrases ("Express Estates", "Case
-  // Number"). Track whether we're "inside" a quoted phrase so the
-  // headline doesn't close mid-quote on a body-starter word.
-  let openQuotes = 0
+  // Headlines often contain quoted phrases ("Spousal Continuation",
+  // "Case Number"). Track whether we are currently INSIDE a quoted
+  // phrase via parity of quote characters seen so far, so the headline
+  // doesn't close mid-quote on a body-starter word.
+  const MAX_CONTENT_WORDS = 5 // non-stopword cap outside of quotes
+  let insideQuote = false
   let headlineEndIdx = 0
+  let contentWords = 0
   for (let i = 0; i < Math.min(words.length, MAX_WORDS + 2); i++) {
     const w = words[i].text
     const stripped = w.replace(/[^a-zA-Z']/g, "")
@@ -857,9 +860,11 @@ function extractTipHeadline(
       continue
     }
 
-    // Track quote depth across the word.
+    // Toggle quote parity: each " character flips the in-quote state.
     const quoteCount = (w.match(/["“”]/g) || []).length
-    const quotedNow = openQuotes > 0 || quoteCount > 0
+    const willBeInsideQuote =
+      quoteCount % 2 === 1 ? !insideQuote : insideQuote
+    const startsInsideQuote = insideQuote
 
     // Stop when we hit the institution's first name AND we already have
     // a decent prefix — it's almost always the subject of the body.
@@ -870,7 +875,7 @@ function extractTipHeadline(
         stripped === instFirstWord + "'s" ||
         stripped === instFirstWord + "s") &&
       headlineEndIdx >= 3 &&
-      !quotedNow
+      !startsInsideQuote
     ) {
       break
     }
@@ -880,7 +885,7 @@ function extractTipHeadline(
     if (
       BODY_STARTERS.has(stripped) &&
       headlineEndIdx >= 3 &&
-      !quotedNow
+      !startsInsideQuote
     ) {
       break
     }
@@ -888,8 +893,12 @@ function extractTipHeadline(
     // Stop at the first lowercase non-stopword word.
     if (!isTitleWord(w)) break
 
-    openQuotes += quoteCount
+    insideQuote = willBeInsideQuote
     headlineEndIdx = i + 1
+    // Cap meaningful (non-stopword) words at 5 unless we're mid-quote,
+    // in which case we let the quoted phrase close naturally.
+    contentWords++
+    if (contentWords >= MAX_CONTENT_WORDS && !insideQuote) break
     if (headlineEndIdx >= MAX_WORDS) break
   }
 
