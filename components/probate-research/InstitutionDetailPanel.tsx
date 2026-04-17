@@ -256,63 +256,115 @@ function FaqCard({ text }: { text: string }) {
 
   return (
     <section className="border border-border rounded-xl px-5 py-5 bg-card shadow-[0_1px_0_0_rgba(0,0,0,0.02)]">
-      <header className="flex items-center gap-2 mb-4">
-        <span
-          aria-hidden="true"
-          className="inline-block h-3.5 w-[3px] rounded-full bg-muted-foreground/40"
-        />
-        <h3 className="text-[11px] font-semibold text-muted-foreground uppercase tracking-[0.14em]">
-          Frequently Asked
-        </h3>
+      <header className="flex items-center justify-between gap-3 mb-4">
+        <div className="flex items-center gap-2 min-w-0">
+          <span
+            aria-hidden="true"
+            className="inline-block h-3.5 w-[3px] rounded-full bg-muted-foreground/40"
+          />
+          <h3 className="text-[11px] font-semibold text-muted-foreground uppercase tracking-[0.14em]">
+            Frequently Asked
+          </h3>
+        </div>
+        <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">
+          {pairs.length} {pairs.length === 1 ? "question" : "questions"}
+        </span>
       </header>
-      <div className="flex flex-col divide-y divide-border/60">
+
+      <ol className="flex flex-col gap-3">
         {pairs.map((p, i) => (
-          <div key={i} className="py-4 first:pt-0 last:pb-0">
-            <p className="text-[14px] font-semibold text-foreground leading-snug mb-1.5 tracking-tight">
-              {p.question}
-            </p>
-            <p className="text-[14px] text-foreground/80 leading-6">
-              {p.answer}
-            </p>
-          </div>
+          <li
+            key={i}
+            className="rounded-lg border border-border/70 bg-background/60 px-4 py-4"
+          >
+            <div className="flex items-start gap-3">
+              <span
+                aria-hidden="true"
+                className="mt-0.5 shrink-0 inline-flex h-6 min-w-[24px] items-center justify-center rounded-full bg-muted px-1.5 text-[11px] font-semibold tabular-nums text-foreground/70"
+              >
+                {String(i + 1).padStart(2, "0")}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-[14px] font-semibold text-foreground leading-snug tracking-tight">
+                  {p.question}
+                </p>
+                <p className="mt-2 text-[14px] leading-6 text-foreground/80">
+                  {p.answer}
+                </p>
+              </div>
+            </div>
+          </li>
         ))}
-      </div>
+      </ol>
     </section>
   )
 }
 
-// Parse scraped FAQ blob into question/answer pairs.
-// Heuristic: split on "?" — everything preceding "?" (back to the last
-// sentence boundary) is the question; text until the next "?" question start
-// is the answer.
+/**
+ * Parse the scraped FAQ blob into alternating Q/A pairs.
+ *
+ * The scraped text is deterministic alternation: "Q? A. Q? A. Q? A."
+ * The previous parser tried to locate question *starts* by looking for a
+ * capital letter at a sentence boundary, which failed because answers like
+ * "Not always. Joint accounts..." also start at a sentence boundary with
+ * a capital letter. The regex then greedily matched from the answer's
+ * first sentence all the way to the NEXT question's "?", producing a
+ * single "mega-question" that absorbed the preceding answer.
+ *
+ * The correct algorithm anchors on the "?" (question *end*) instead.
+ * For each "?" we walk backward only to the last sentence terminator
+ * (". ", "! ", "? "), bounded by the end of the previous question. That
+ * guarantees the answer to question K can never be absorbed into
+ * question K+1.
+ */
 function parseFaq(raw: string): { question: string; answer: string }[] {
   if (!raw) return []
-  let text = raw.trim()
-  // Strip a leading "Frequently Asked Questions" heading if present
-  text = text.replace(/^frequently asked questions[:\s-]*/i, "").trim()
+  let text = raw.replace(/\s+/g, " ").trim()
+  // Strip a leading "FAQs" / "Frequently Asked Questions" heading if present.
+  text = text.replace(/^frequently asked questions[:\s\-]*/i, "").trim()
+  text = text.replace(/^faqs?\s*[:\-]?\s*/i, "").trim()
   if (!text) return []
 
+  // Collect every "?" position in the text.
+  const qMarks: number[] = []
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === "?") qMarks.push(i)
+  }
+  if (qMarks.length === 0) return []
+
+  // Walk backward from a "?" to find where this question begins.
+  // A question starts right after the nearest preceding sentence
+  // terminator followed by a space — but never before `minStart`, which
+  // is the end of the previous question.
+  const findQuestionStart = (endIdx: number, minStart: number): number => {
+    for (let i = endIdx - 1; i > minStart; i--) {
+      const ch = text[i]
+      const next = text[i + 1]
+      if ((ch === "." || ch === "!" || ch === "?") && next === " ") {
+        return i + 2
+      }
+    }
+    return minStart
+  }
+
   const pairs: { question: string; answer: string }[] = []
-  // Match a question: start after a sentence boundary, ends at "?"
-  const regex = /(?:^|(?<=[.!?]\s)|(?<=\n))([A-Z][^?]*\?)/g
-  const matches: { q: string; start: number; end: number }[] = []
-  let m: RegExpExecArray | null
-  while ((m = regex.exec(text)) !== null) {
-    matches.push({
-      q: m[1].trim(),
-      start: m.index,
-      end: m.index + m[1].length,
-    })
+  let prevEnd = 0
+
+  for (let k = 0; k < qMarks.length; k++) {
+    const qEnd = qMarks[k] + 1 // include the "?"
+    const qStart = findQuestionStart(qMarks[k], prevEnd)
+    const question = text.slice(qStart, qEnd).trim()
+
+    const nextQStart =
+      k + 1 < qMarks.length
+        ? findQuestionStart(qMarks[k + 1], qEnd)
+        : text.length
+    const answer = text.slice(qEnd, nextQStart).trim()
+
+    if (question && answer) pairs.push({ question, answer })
+    prevEnd = qEnd
   }
-  for (let i = 0; i < matches.length; i++) {
-    const cur = matches[i]
-    const next = matches[i + 1]
-    const answer = text
-      .slice(cur.end, next ? next.start : text.length)
-      .trim()
-    if (!answer) continue
-    pairs.push({ question: cur.q, answer })
-  }
+
   return pairs
 }
 
