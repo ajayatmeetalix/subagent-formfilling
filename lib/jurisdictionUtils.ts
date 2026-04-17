@@ -144,17 +144,66 @@ export function urlToDisplayLabel(url: string): string {
 }
 
 /**
- * Normalize scraped prose where sentences are concatenated without spaces.
+ * Normalize scraped prose where sentences are concatenated without spaces
+ * and split them into individual sentence-level paragraphs.
+ *
+ * Correctly preserves:
+ *   - Decimal numbers: "0.25%", "1.5" (never split inside a number)
+ *   - Chained single-letter abbreviations: "C.G.S.", "U.S.C.", "U.S.A."
+ *     (statutes, Latin terms, acronyms with trailing dots)
+ *   - Common prose abbreviations: "e.g.", "i.e.", "etc.", "vs.", "Mr.",
+ *     "Dr.", "St.", "Inc.", "Co.", "Ltd.", "a.m.", "p.m.", "No.", "Vol."
+ *
  * "death.Alabama" → "death. Alabama"
- * Returns an array of sentence-level paragraph strings.
+ * "governed by C.G.S. Title 45a." → one sentence, not four
+ * "(e.g., $150 plus 0.25% of excess)" → one sentence, not three
  */
 export function formatProse(text: string): string[] {
   if (!text?.trim()) return []
-  const normalized = text
-    .replace(/([.!?])([A-Z])/g, '$1 $2')
-    .trim()
-  const sentences = normalized.match(/[^.!?]*[.!?]+/g) ?? [normalized]
-  return sentences.map(s => s.trim()).filter(s => s.length > 0)
+
+  // Non-printing sentinel used to temporarily hide periods that must not
+  // act as sentence boundaries. Restored at the end.
+  const DOT = "\u0001"
+  const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+
+  let protectedText = text
+
+  // 1. Protect decimal numbers: 0.25, 1.5, 500,000.00, etc.
+  protectedText = protectedText.replace(/(\d)\.(\d)/g, `$1${DOT}$2`)
+
+  // 2. Protect chained single-letter abbreviations anywhere in the string:
+  //    "C.G.S.", "U.S.C.", "U.S.A.", "I.R.S.", etc. (≥2 letter-dot groups).
+  protectedText = protectedText.replace(
+    /(?:\b[A-Z]\.){2,}/g,
+    (match) => match.replace(/\./g, DOT)
+  )
+
+  // 3. Protect common prose abbreviations (case-insensitive match).
+  const ABBRS = [
+    "e.g.", "i.e.", "etc.", "vs.", "cf.",
+    "Mr.", "Mrs.", "Ms.", "Dr.", "Jr.", "Sr.",
+    "St.", "Ste.", "Ave.", "Blvd.", "Rd.",
+    "Inc.", "Co.", "Ltd.", "Corp.",
+    "a.m.", "p.m.",
+    "No.", "Nos.", "Vol.", "pp.", "approx.",
+  ]
+  for (const abbr of ABBRS) {
+    const re = new RegExp(escapeRe(abbr), "gi")
+    protectedText = protectedText.replace(re, (match) => match.replace(/\./g, DOT))
+  }
+
+  // 4. Normalize: ensure a space between a sentence-ending period and the
+  //    next capital letter (scraped text often lacks this).
+  protectedText = protectedText.replace(/([.!?])([A-Z])/g, "$1 $2").trim()
+
+  // 5. Split into sentences on real sentence-ending punctuation.
+  const sentences =
+    protectedText.match(/[^.!?]*[.!?]+\s*/g) ?? [protectedText]
+
+  // 6. Restore the protected periods.
+  return sentences
+    .map((s) => s.replace(new RegExp(DOT, "g"), ".").trim())
+    .filter((s) => s.length > 0)
 }
 
 /**
