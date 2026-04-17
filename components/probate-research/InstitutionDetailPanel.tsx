@@ -124,11 +124,7 @@ export function InstitutionDetailPanel({ institution }: Props) {
 
           {/* Account types */}
           {institution.account_types && (
-            <ProseCard
-              title="Account Types"
-              text={institution.account_types}
-              icon={<Package size={14} />}
-            />
+            <AccountTypesCard text={institution.account_types} />
           )}
 
           {/* Timelines */}
@@ -319,6 +315,367 @@ function parseFaq(raw: string): { question: string; answer: string }[] {
     pairs.push({ question: cur.q, answer })
   }
   return pairs
+}
+
+function AccountTypesCard({ text }: { text: string }) {
+  const parsed = parseAccountTypes(text)
+  if (!parsed) return null
+  const { intro, types } = parsed
+
+  return (
+    <section className="border border-border rounded-xl px-5 py-5 bg-card shadow-[0_1px_0_0_rgba(0,0,0,0.02)]">
+      <header className="flex items-center gap-2 mb-2">
+        <span
+          aria-hidden="true"
+          className="inline-block h-3.5 w-[3px] rounded-full bg-muted-foreground/40"
+        />
+        <h3 className="text-[11px] font-semibold text-muted-foreground uppercase tracking-[0.14em] flex items-center gap-1.5">
+          <Package size={14} />
+          Account Types
+        </h3>
+      </header>
+
+      {/* Preamble */}
+      <p className="text-[13px] text-muted-foreground leading-6 mb-4">
+        How each account type is handled at this institution. Use these
+        classifications to identify which pathway applies to your decedent&apos;s
+        holdings and what the estate will need to provide.
+      </p>
+
+      {intro && (
+        <div className="mb-4">
+          <Prose paragraphs={formatProse(intro)} />
+        </div>
+      )}
+
+      {types.length === 0 ? (
+        <Prose paragraphs={formatProse(text)} />
+      ) : (
+        <ul className="flex flex-col gap-3">
+          {types.map((t, i) => {
+            const meta = ACCOUNT_TYPE_META[normalizeTypeKey(t.title)]
+            return (
+              <li
+                key={i}
+                className="rounded-lg border border-border/70 bg-background/60 px-4 py-4"
+              >
+                <div className="flex items-start justify-between gap-3 mb-2">
+                  <div className="min-w-0">
+                    <p className="text-[14px] font-semibold text-foreground leading-snug tracking-tight">
+                      {t.title}
+                    </p>
+                    {meta?.blurb && (
+                      <p className="text-[12px] text-muted-foreground leading-5 mt-0.5">
+                        {meta.blurb}
+                      </p>
+                    )}
+                  </div>
+                  {meta?.tag && (
+                    <span
+                      className={
+                        "shrink-0 inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em] " +
+                        tagClass(meta.tag)
+                      }
+                    >
+                      {meta.tag}
+                    </span>
+                  )}
+                </div>
+                {t.body && (
+                  <div className="flex flex-col gap-2 mt-2">
+                    {formatProse(t.body).map((p, j) => (
+                      <p
+                        key={j}
+                        className="text-[14px] leading-6 text-foreground/85"
+                      >
+                        {p}
+                      </p>
+                    ))}
+                  </div>
+                )}
+                {t.timeline && (
+                  <div className="mt-3 inline-flex items-center gap-1.5 rounded-md bg-muted px-2.5 py-1 text-[12px] text-foreground">
+                    <Clock size={12} className="text-muted-foreground" />
+                    <span className="font-medium">Timeline:</span>
+                    <span className="text-foreground/80">{t.timeline}</span>
+                  </div>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+type AccountTypeMeta = {
+  blurb?: string
+  tag?: "No Probate" | "Probate" | "Survivor" | "Beneficiary" | "Contract"
+}
+
+const ACCOUNT_TYPE_META: Record<string, AccountTypeMeta> = {
+  "joint accounts": {
+    blurb:
+      "Co-owned with right of survivorship; the surviving owner typically retains access.",
+    tag: "Survivor",
+  },
+  "pod tod beneficiary accounts": {
+    blurb:
+      "Pay-on-Death / Transfer-on-Death. Named beneficiaries claim directly, bypassing probate.",
+    tag: "Beneficiary",
+  },
+  "beneficiary accounts": {
+    blurb:
+      "Named beneficiaries claim funds directly without court involvement.",
+    tag: "Beneficiary",
+  },
+  "trust accounts": {
+    blurb:
+      "Held in a revocable or irrevocable trust; successor trustee takes control.",
+    tag: "No Probate",
+  },
+  "individual accounts": {
+    blurb:
+      "Sole-owner accounts with no beneficiary designation — typically require probate.",
+    tag: "Probate",
+  },
+  "retirement accounts": {
+    blurb:
+      "IRA, 401(k), and similar plans pass to named beneficiaries under SECURE Act rules.",
+    tag: "Beneficiary",
+  },
+  "credit cards": {
+    blurb:
+      "Outstanding balances become an obligation of the estate; accounts are closed on notice.",
+    tag: "Probate",
+  },
+  "credit cards and loans": {
+    blurb:
+      "Outstanding balances become obligations of the estate; accounts are closed on notice.",
+    tag: "Probate",
+  },
+  "safe deposit boxes": {
+    blurb:
+      "Access usually requires a court order or Letters Testamentary.",
+    tag: "Probate",
+  },
+  "business accounts": {
+    blurb:
+      "Entity accounts follow the operating agreement and business structure rules.",
+    tag: "Contract",
+  },
+  "brokerage accounts": {
+    blurb:
+      "Securities accounts; transfer-in-kind or liquidation depending on registration.",
+    tag: "Beneficiary",
+  },
+  "leases": {
+    blurb:
+      "Vehicle leases: the estate may return the vehicle, assume, or transfer the lease.",
+    tag: "Contract",
+  },
+  "auto loans": {
+    blurb:
+      "Retail installment contracts. A co-borrower becomes solely responsible; otherwise the estate decides.",
+    tag: "Contract",
+  },
+  "installment loans": {
+    blurb: "Fixed-term consumer loans handled through the estate.",
+    tag: "Contract",
+  },
+  "life insurance policies": {
+    blurb:
+      "Beneficiaries file a claim directly with the insurer — proceeds bypass probate.",
+    tag: "Beneficiary",
+  },
+  "annuity contracts": {
+    blurb:
+      "Payout follows the contract's beneficiary designation and annuitant terms.",
+    tag: "Contract",
+  },
+  "annuities": {
+    blurb:
+      "Payout follows the contract's beneficiary designation and annuitant terms.",
+    tag: "Contract",
+  },
+  "mortgages": {
+    blurb:
+      "Secured debt on real property; heirs may assume, refinance, or sell.",
+    tag: "Contract",
+  },
+  "student loans": {
+    blurb:
+      "Federal loans are typically discharged on death; private loans follow the contract.",
+    tag: "Contract",
+  },
+  "hsa accounts": {
+    blurb: "Health Savings Accounts pass to a named beneficiary.",
+    tag: "Beneficiary",
+  },
+  "fsa accounts": {
+    blurb:
+      "Flexible Spending Accounts typically terminate at death under plan rules.",
+    tag: "Contract",
+  },
+  "checking and savings accounts": {
+    blurb:
+      "Standard deposit accounts — handling depends on ownership type and beneficiary designation.",
+  },
+  "checking accounts": {
+    blurb: "Handling depends on ownership type and beneficiary designation.",
+  },
+  "savings accounts": {
+    blurb: "Handling depends on ownership type and beneficiary designation.",
+  },
+  "money market accounts": {
+    blurb: "Handling depends on ownership type and beneficiary designation.",
+  },
+  "cds": {
+    blurb:
+      "Certificates of Deposit — early-withdrawal penalties are often waived for estates.",
+    tag: "Contract",
+  },
+  "certificates of deposit": {
+    blurb:
+      "Early-withdrawal penalties are often waived when redeemed by an estate.",
+    tag: "Contract",
+  },
+}
+
+function normalizeTypeKey(title: string): string {
+  return title
+    .toLowerCase()
+    .replace(/\([^)]*\)/g, "") // drop parentheticals
+    .replace(/[^a-z0-9\s]/g, " ") // drop punctuation (including slashes)
+    .replace(/\s+/g, " ")
+    .trim()
+}
+
+function tagClass(tag: NonNullable<AccountTypeMeta["tag"]>): string {
+  switch (tag) {
+    case "No Probate":
+    case "Beneficiary":
+    case "Survivor":
+      return "bg-accent/30 text-foreground"
+    case "Probate":
+      return "bg-muted text-foreground/80"
+    case "Contract":
+      return "bg-muted text-foreground/80"
+  }
+}
+
+/**
+ * Parse the scraped "account_types" prose into an intro block and a list of
+ * { title, body, timeline } entries. Headings are matched against a known
+ * whitelist so we get predictable, deterministic splits.
+ */
+function parseAccountTypes(
+  raw: string
+): {
+  intro: string
+  types: { title: string; body: string; timeline: string }[]
+} | null {
+  if (!raw) return null
+  let text = raw.replace(/\s+/g, " ").trim()
+
+  // Strip the scraped title prefix and the common "How X Handles Different
+  // Account Types" sub-heading that follows.
+  text = text.replace(/^account types\s*[:\-]?\s*/i, "").trim()
+  text = text.replace(/^how .+?handles different account types\s*/i, "").trim()
+  if (!text) return null
+
+  // Longer phrases first so they win ties.
+  const KNOWN_TYPES = [
+    "POD (Payable on Death) / TOD (Transfer on Death) Beneficiary Accounts",
+    "POD / TOD Beneficiary Accounts",
+    "POD/TOD Beneficiary Accounts",
+    "Individual Accounts (Probate Required)",
+    "Retirement Accounts (IRA, 401(k))",
+    "Joint Accounts (JTWROS)",
+    "Leases (Red Carpet Lease)",
+    "Auto Loans (Retail Installment Contracts)",
+    "Checking and Savings Accounts",
+    "Credit Cards and Loans",
+    "Life Insurance Policies",
+    "Certificates of Deposit",
+    "Money Market Accounts",
+    "Safe Deposit Boxes",
+    "Brokerage Accounts",
+    "Business Accounts",
+    "Annuity Contracts",
+    "Retirement Accounts",
+    "Individual Accounts",
+    "Beneficiary Accounts",
+    "Installment Loans",
+    "Checking Accounts",
+    "Savings Accounts",
+    "Student Loans",
+    "Trust Accounts",
+    "HSA Accounts",
+    "FSA Accounts",
+    "Credit Cards",
+    "Mortgages",
+    "Annuities",
+    "Auto Loans",
+    "Leases",
+    "CDs",
+  ] as const
+
+  type Found = { start: number; end: number; title: string }
+  const found: Found[] = []
+
+  for (const t of KNOWN_TYPES) {
+    let idx = 0
+    while ((idx = text.indexOf(t, idx)) !== -1) {
+      const before = idx === 0 ? " " : text[idx - 1]
+      const after = text[idx + t.length] ?? " "
+      const okBoundary =
+        /[\s.!?()/]/.test(before) && /[\s.!?,()/]/.test(after)
+      if (!okBoundary) {
+        idx += 1
+        continue
+      }
+      // Reject if this range overlaps an existing longer match
+      const overlaps = found.some(
+        (f) => idx < f.end && idx + t.length > f.start
+      )
+      if (!overlaps) {
+        found.push({ start: idx, end: idx + t.length, title: t })
+      }
+      idx += t.length
+    }
+  }
+
+  if (found.length === 0) return { intro: text, types: [] }
+
+  found.sort((a, b) => a.start - b.start)
+
+  const intro = text.slice(0, found[0].start).trim()
+  const types = found.map((f, i) => {
+    const bodyEnd = i + 1 < found.length ? found[i + 1].start : text.length
+    const raw = text.slice(f.end, bodyEnd).trim()
+    const { timeline, rest } = extractTimeline(raw)
+    return { title: f.title, body: rest, timeline }
+  })
+
+  return { intro, types }
+}
+
+/**
+ * Pull the "Timeline: ..." fragment out of an account-type body so we can
+ * render it as a metadata pill. Handles both "Timeline: 1–5 business days"
+ * and longer clauses like "Timeline: 3–6+ months (depending on court process)".
+ */
+function extractTimeline(body: string): { timeline: string; rest: string } {
+  const re = /\bTimeline\s*:\s*([^.]+?)(?=(?:\s+[A-Z][a-z])|\.$|$)/
+  const m = body.match(re)
+  if (!m) return { timeline: "", rest: body }
+  const timeline = m[1].trim().replace(/\.$/, "")
+  const rest = (body.slice(0, m.index) + body.slice(m.index! + m[0].length))
+    .replace(/\s+/g, " ")
+    .trim()
+  return { timeline, rest }
 }
 
 function ProseCard({
