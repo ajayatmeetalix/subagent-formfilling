@@ -1,6 +1,6 @@
 "use client"
 
-import { MapPin, ExternalLink, Zap, CalendarDays } from "lucide-react"
+import { MapPin, CalendarDays } from "lucide-react"
 import * as ScrollArea from "@radix-ui/react-scroll-area"
 import { slugToDisplayName, stateSlugToAbbr, cleanUrl } from "@/lib/jurisdictionUtils"
 import { QuickReferenceCard } from "./cards/QuickReferenceCard"
@@ -53,14 +53,6 @@ export function CountyDetailPanel({ selectedState, selectedCounty }: Props) {
                 {slugToDisplayName(selectedState.slug)}
                 {abbr ? ` · ${abbr}` : ""}
               </p>
-              <a
-                href={selectedCounty.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-xs text-[#7c6fc4] hover:underline inline-flex items-center gap-1 mt-1"
-              >
-                View on SwiftProbate <ExternalLink size={11} />
-              </a>
             </div>
             {selectedCounty.lastUpdated && (
               <div className="flex items-center gap-1.5 text-xs text-[#9b9b9b] shrink-0 mt-1">

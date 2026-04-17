@@ -109,34 +109,36 @@ export function StateCountyList({
                   </button>
                 </Collapsible.Trigger>
                 <Collapsible.Content>
-                  {state.counties.map((county) => {
-                    const isSelected =
-                      isStateSelected && selectedCountySlug === county.slug
+                  {[...state.counties]
+                    .sort((a, b) => slugToDisplayName(a.slug).localeCompare(slugToDisplayName(b.slug)))
+                    .map((county) => {
+                      const isSelected =
+                        isStateSelected && selectedCountySlug === county.slug
 
-                    return (
-                      <button
-                        key={county.slug}
-                        onClick={() => selectCounty(state.slug, county.slug)}
-                        className={cn(
-                          "flex items-center w-full pl-8 pr-3 py-1.5 text-sm transition-colors text-left",
-                          isSelected
-                            ? "bg-[#7c6fc4] text-white"
-                            : "text-[#3d3d3d] hover:bg-[#f0f0f0]"
-                        )}
-                      >
-                        <span className="flex-1">{slugToDisplayName(county.slug)}</span>
-                        {county.efilingRequired === true && (
-                          <Zap
-                            size={12}
-                            className={cn(
-                              "ml-1 shrink-0",
-                              isSelected ? "text-white" : "text-green-600"
-                            )}
-                          />
-                        )}
-                      </button>
-                    )
-                  })}
+                      return (
+                        <button
+                          key={county.slug}
+                          onClick={() => selectCounty(state.slug, county.slug)}
+                          className={cn(
+                            "flex items-center w-full pl-8 pr-3 py-1.5 text-sm transition-colors text-left",
+                            isSelected
+                              ? "bg-[#7c6fc4] text-white"
+                              : "text-[#3d3d3d] hover:bg-[#f0f0f0]"
+                          )}
+                        >
+                          <span className="flex-1">{slugToDisplayName(county.slug)}</span>
+                          {county.efilingRequired === true && (
+                            <Zap
+                              size={12}
+                              className={cn(
+                                "ml-1 shrink-0",
+                                isSelected ? "text-white" : "text-green-600"
+                              )}
+                            />
+                          )}
+                        </button>
+                      )
+                    })}
                 </Collapsible.Content>
               </Collapsible.Root>
             )

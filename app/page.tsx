@@ -30,7 +30,17 @@ export default function ProbateResearchLanding() {
     return jurisdictionData.filter((state) => {
       const stateName = slugToDisplayName(state.slug).toLowerCase()
       const stateAbbr = (stateSlugToAbbr(state.slug) || "").toLowerCase()
-      return stateName.includes(query) || stateAbbr.includes(query)
+      
+      // Check if state name or abbreviation matches
+      if (stateName.includes(query) || stateAbbr.includes(query)) {
+        return true
+      }
+      
+      // Check if any county name matches
+      return state.counties.some((county) => {
+        const countyName = slugToDisplayName(county.slug).toLowerCase()
+        return countyName.includes(query)
+      })
     })
   }, [searchQuery])
 
@@ -73,7 +83,7 @@ export default function ProbateResearchLanding() {
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-[#6b675f]" />
             <Input
               type="text"
-              placeholder="Search by state name..."
+              placeholder="Search by state or county name..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full h-14 pl-12 pr-4 text-base bg-white border-0 text-[#3d3d3d] placeholder:text-[#9b9b9b] rounded-xl shadow-lg"
