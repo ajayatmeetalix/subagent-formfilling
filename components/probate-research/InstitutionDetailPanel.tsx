@@ -541,6 +541,56 @@ const ACCOUNT_TYPE_META: Record<string, AccountTypeMeta> = {
       "Early-withdrawal penalties are often waived when redeemed by an estate.",
     tag: "Contract",
   },
+  "life insurance": {
+    blurb:
+      "Beneficiaries file a claim directly with the insurer — proceeds bypass probate.",
+    tag: "Beneficiary",
+  },
+  "mortgage loans": {
+    blurb:
+      "Secured debt on real property; heirs may assume, refinance, or sell.",
+    tag: "Contract",
+  },
+  "escrow accounts": {
+    blurb:
+      "Held by the servicer for taxes and insurance; surplus typically refunds to the estate.",
+    tag: "Contract",
+  },
+  "home equity loans": {
+    blurb:
+      "Second-lien debt on the home; handled similarly to the first mortgage.",
+    tag: "Contract",
+  },
+  "custodial accounts": {
+    blurb:
+      "UTMA/UGMA accounts held for a minor — passes under state custodial rules.",
+    tag: "Contract",
+  },
+  "utma accounts": {
+    blurb:
+      "Custodial accounts for minors — passes under state UTMA rules.",
+    tag: "Contract",
+  },
+  "529 plans": {
+    blurb:
+      "Education savings plans — a successor account owner is named on the plan.",
+    tag: "Beneficiary",
+  },
+  "federal student loans": {
+    blurb:
+      "Typically discharged on death upon submission of a death certificate.",
+    tag: "No Probate",
+  },
+  "private student loans": {
+    blurb:
+      "Handled per the loan agreement; may survive the decedent as an estate obligation.",
+    tag: "Contract",
+  },
+  "revocable trust accounts": {
+    blurb:
+      "Revocable living trust — successor trustee takes control without probate.",
+    tag: "No Probate",
+  },
 }
 
 function normalizeTypeKey(title: string): string {
@@ -579,10 +629,14 @@ function parseAccountTypes(
   if (!raw) return null
   let text = raw.replace(/\s+/g, " ").trim()
 
-  // Strip the scraped title prefix and the common "How X Handles Different
-  // Account Types" sub-heading that follows.
+  // Strip the scraped title prefix and any "How X Handles ..." sub-heading
+  // that follows. The sub-heading varies per institution (e.g.
+  // "How TIAA Handles Different Account Types",
+  // "How Freedom Mortgage Handles the Loan").
   text = text.replace(/^account types\s*[:\-]?\s*/i, "").trim()
-  text = text.replace(/^how .+?handles different account types\s*/i, "").trim()
+  text = text
+    .replace(/^how [A-Z][^.]{0,80}?(?=\s[A-Z][a-z])/i, "")
+    .trim()
   if (!text) return null
 
   // Longer phrases first so they win ties.
@@ -591,13 +645,25 @@ function parseAccountTypes(
     "POD / TOD Beneficiary Accounts",
     "POD/TOD Beneficiary Accounts",
     "Individual Accounts (Probate Required)",
+    "Retirement Accounts (IRA, 401(k), 403(b))",
+    "Retirement Accounts (403b, 401k, IRA)",
     "Retirement Accounts (IRA, 401(k))",
+    "Annuities (TIAA Traditional / CREF)",
     "Joint Accounts (JTWROS)",
+    "Joint Accounts (Joint Tenants with Right of Survivorship)",
     "Leases (Red Carpet Lease)",
     "Auto Loans (Retail Installment Contracts)",
+    "Mortgage Loans (Successor in Interest)",
+    "Custodial Accounts (UTMA/UGMA)",
+    "Custodial Accounts (UGMA/UTMA)",
+    "Student Loans (Federal)",
+    "Student Loans (Private)",
     "Checking and Savings Accounts",
     "Credit Cards and Loans",
+    "Federal Student Loans",
+    "Private Student Loans",
     "Life Insurance Policies",
+    "Revocable Trust Accounts",
     "Certificates of Deposit",
     "Money Market Accounts",
     "Safe Deposit Boxes",
@@ -607,14 +673,20 @@ function parseAccountTypes(
     "Retirement Accounts",
     "Individual Accounts",
     "Beneficiary Accounts",
+    "Home Equity Loans",
     "Installment Loans",
     "Checking Accounts",
     "Savings Accounts",
+    "Mortgage Loans",
     "Student Loans",
+    "Escrow Accounts",
     "Trust Accounts",
     "HSA Accounts",
     "FSA Accounts",
+    "UTMA Accounts",
+    "529 Plans",
     "Credit Cards",
+    "Life Insurance",
     "Mortgages",
     "Annuities",
     "Auto Loans",
@@ -626,7 +698,22 @@ function parseAccountTypes(
   const found: Found[] = []
 
   for (const t of KNOWN_TYPES) {
+    // Skip a shorter title if a longer already-found title starts with it
+    // at a word boundary. Prevents "Leases (Red Carpet Lease)" from also
+    // emitting a bare "Leases" match when the word reappears in body copy
+    // (e.g. "Leases are strictly handled.").
+    const subsumedByLonger = found.some((f) => {
+      if (f.title.length <= t.length) return false
+      const next = f.title[t.length]
+      return (
+        f.title.startsWith(t) &&
+        (next === " " || next === "(" || next === "/" || next === ",")
+      )
+    })
+    if (subsumedByLonger) continue
+
     let idx = 0
+    let onlyFirst = false
     while ((idx = text.indexOf(t, idx)) !== -1) {
       const before = idx === 0 ? " " : text[idx - 1]
       const after = text[idx + t.length] ?? " "
@@ -642,12 +729,21 @@ function parseAccountTypes(
       )
       if (!overlaps) {
         found.push({ start: idx, end: idx + t.length, title: t })
+        // Short, single-word titles (e.g. "Leases", "Annuities", "CDs")
+        // may reappear in body copy. Only keep the first occurrence.
+        if (t.length <= 12 && !t.includes(" ")) onlyFirst = true
       }
       idx += t.length
+      if (onlyFirst) break
     }
   }
 
-  if (found.length === 0) return { intro: text, types: [] }
+  if (found.length === 0) {
+    // Fallback: detect sections using "Timeline:" markers as anchors.
+    const fallback = parseAccountTypesByTimeline(text)
+    if (fallback.types.length > 0) return fallback
+    return { intro: text, types: [] }
+  }
 
   found.sort((a, b) => a.start - b.start)
 
@@ -660,6 +756,102 @@ function parseAccountTypes(
   })
 
   return { intro, types }
+}
+
+/**
+ * Generic fallback for institutions whose account-type headings aren't in
+ * the whitelist (e.g. "Surviving Co-Borrower (Joint Tenant)",
+ * "Health Savings Account (HSA) - Spousal Beneficiary",
+ * "401(k) and 403(b) Plans"). We use "Timeline: ..." occurrences as the
+ * anchor that ends each section, then walk backwards through the preceding
+ * text to reconstruct the section's heading and body.
+ */
+function parseAccountTypesByTimeline(text: string): {
+  intro: string
+  types: { title: string; body: string; timeline: string }[]
+} {
+  // Each section is [heading][body]. The last sentence of the body often
+  // carries the "Timeline: ..." fragment. Find those fragments to anchor
+  // section boundaries.
+  const tlRe = /\bTimeline\s*:\s*[^.]+\./g
+  const markers: { start: number; end: number; timeline: string }[] = []
+  let m: RegExpExecArray | null
+  while ((m = tlRe.exec(text)) !== null) {
+    markers.push({
+      start: m.index,
+      end: m.index + m[0].length,
+      timeline: m[0].replace(/^Timeline\s*:\s*/i, "").replace(/\.$/, "").trim(),
+    })
+  }
+  if (markers.length < 2) return { intro: text, types: [] }
+
+  const sections: { start: number; end: number; timeline: string }[] = []
+  let cursor = 0
+  for (const mk of markers) {
+    sections.push({ start: cursor, end: mk.end, timeline: mk.timeline })
+    cursor = mk.end
+  }
+  // Trailing text after the last Timeline becomes part of the final section
+  // only if it contains no new heading; we conservatively append it.
+  if (cursor < text.length) {
+    const last = sections[sections.length - 1]
+    last.end = text.length
+  }
+
+  const types = sections
+    .map((s) => splitHeadingAndBody(text.slice(s.start, s.end).trim(), s.timeline))
+    .filter((t) => t.title.length > 0)
+
+  return { intro: "", types }
+}
+
+/**
+ * Split a raw section into { title, body, timeline } by pulling the heading
+ * off the front. The heading is a short Title-Case (or numerical, e.g.
+ * "401(k) ...") phrase that ends when a descriptive sentence begins.
+ */
+function splitHeadingAndBody(
+  raw: string,
+  timeline: string
+): { title: string; body: string; timeline: string } {
+  const cleaned = raw.replace(/\bTimeline\s*:\s*[^.]+\.?/g, "").trim()
+  if (!cleaned) return { title: "", body: "", timeline }
+
+  const words = cleaned.split(/\s+/)
+  // Body-starter words mark the transition from heading → descriptive prose.
+  const BODY_STARTERS = new Set([
+    "The", "A", "An", "These", "This", "If", "When", "Once", "Most",
+    "Spousal", "Named", "No", "For", "Process", "Distribution", "Timeline",
+    "Under", "As", "You", "Your", "It", "They", "Similar", "Assets",
+    "Tax", "Spouse", "Non-Spouse", "Children", "Liability", "Access",
+    "Foreclosure", "Refunds", "Send", "Jointly", "Sole",
+    "Proceeds", "Beneficiaries", "Contact",
+  ])
+
+  // Heading = words up until we hit a body-starter; cap at 10 words so we
+  // don't accidentally swallow a whole paragraph when no starter appears.
+  let cut = Math.min(10, words.length)
+  for (let i = 1; i < Math.min(10, words.length); i++) {
+    const w = words[i].replace(/[.,;:]+$/, "")
+    if (BODY_STARTERS.has(w)) {
+      cut = i
+      break
+    }
+  }
+  // Titles tend to be 2–8 words; if the first 2 words end with a close-paren
+  // and are followed by a hyphen-delimited qualifier, grab through the
+  // qualifier (e.g. "Health Savings Account (HSA) - Spousal Beneficiary").
+  const joined = words.slice(0, cut).join(" ")
+  const hyphenExtend = words
+    .slice(cut, cut + 4)
+    .join(" ")
+    .match(/^-\s+[A-Z][a-zA-Z-]+(?:\s+[A-Z][a-zA-Z-]+)?/)
+  const title = hyphenExtend ? `${joined} ${hyphenExtend[0]}`.trim() : joined
+
+  const bodyStart = cleaned.indexOf(title) + title.length
+  const body = cleaned.slice(bodyStart).replace(/^[\s.:\-]+/, "").trim()
+
+  return { title: title.replace(/[.,;:]+$/, ""), body, timeline }
 }
 
 /**
