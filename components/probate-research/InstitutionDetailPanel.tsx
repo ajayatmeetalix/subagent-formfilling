@@ -128,11 +128,10 @@ export function InstitutionDetailPanel({ institution }: Props) {
           )}
 
           {/* Timelines */}
-          {institution.timelines && (
-            <ProseCard
-              title="Timelines"
+          {(institution.timelines || institution.timelines_table) && (
+            <TimelinesCard
               text={institution.timelines}
-              icon={<Clock size={14} />}
+              table={institution.timelines_table}
             />
           )}
 
@@ -315,6 +314,195 @@ function parseFaq(raw: string): { question: string; answer: string }[] {
     pairs.push({ question: cur.q, answer })
   }
   return pairs
+}
+
+function TimelinesCard({ text, table }: { text: string; table: string }) {
+  const rows = parseTimelinesTable(table)
+  const lead = extractTimelinesLead(text)
+  const note = extractTimelinesNote(text)
+
+  return (
+    <section className="border border-border rounded-xl px-5 py-5 bg-card shadow-[0_1px_0_0_rgba(0,0,0,0.02)]">
+      <header className="flex items-center gap-2 mb-2">
+        <span
+          aria-hidden="true"
+          className="inline-block h-3.5 w-[3px] rounded-full bg-muted-foreground/40"
+        />
+        <h3 className="text-[11px] font-semibold text-muted-foreground uppercase tracking-[0.14em] flex items-center gap-1.5">
+          <Clock size={14} />
+          Timelines
+        </h3>
+      </header>
+
+      {lead && (
+        <p className="text-[14px] leading-6 text-foreground/85 mb-4">
+          {lead}
+        </p>
+      )}
+
+      {rows.length > 0 ? (
+        <TimelinesList rows={rows} />
+      ) : text ? (
+        <Prose paragraphs={formatProse(text)} />
+      ) : null}
+
+      {note && (
+        <div className="mt-4 flex items-start gap-2.5 rounded-lg border border-border/70 bg-muted/40 px-3.5 py-3">
+          <AlertTriangle
+            size={14}
+            className="text-muted-foreground shrink-0 mt-0.5"
+            aria-hidden="true"
+          />
+          <p className="text-[13px] leading-6 text-foreground/85">
+            <span className="font-semibold text-foreground">Note. </span>
+            {note}
+          </p>
+        </div>
+      )}
+    </section>
+  )
+}
+
+function TimelinesList({ rows }: { rows: TimelineRow[] }) {
+  return (
+    <ul className="flex flex-col gap-2.5">
+      {rows.map((r, i) => {
+        const speed = classifyTimeline(r.timeline)
+        return (
+          <li
+            key={i}
+            className="rounded-lg border border-border/70 bg-background/60 px-4 py-3.5"
+          >
+            {/* Mobile: stack; md+: 3-column row with the label first,
+                the timeline pill aligned right, and the factor below. */}
+            <div className="flex flex-col gap-2 md:grid md:grid-cols-[1fr_auto] md:gap-x-4 md:items-start">
+              <p className="text-[14px] font-semibold text-foreground leading-snug tracking-tight min-w-0">
+                {r.label}
+              </p>
+              <span
+                className={
+                  "inline-flex self-start items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-medium whitespace-nowrap " +
+                  speedPillClass(speed)
+                }
+              >
+                <span
+                  aria-hidden="true"
+                  className={"h-1.5 w-1.5 rounded-full " + speedDotClass(speed)}
+                />
+                {r.timeline}
+              </span>
+              {r.factor && (
+                <p className="text-[13px] leading-6 text-foreground/70 md:col-span-2">
+                  <span className="text-muted-foreground">Key factor — </span>
+                  {r.factor}
+                </p>
+              )}
+            </div>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+type TimelineRow = { label: string; timeline: string; factor: string }
+
+/**
+ * Parse the scraped `timelines_table` pipe-delimited string into rows.
+ * Format observed across institutions:
+ *   "Header A | Header B | Header C || Row1A | Row1B | Row1C || Row2A ..."
+ * The first 3-cell group is the header (e.g. "Account Type | Estimated
+ * Timeline | Key Factor"). Some institutions use 2-column tables
+ * ("Process | Estimated Timeline"); we tolerate both.
+ */
+function parseTimelinesTable(raw: string): TimelineRow[] {
+  if (!raw || typeof raw !== "string") return []
+  const segments = raw
+    .split("||")
+    .map((s) => s.trim())
+    .filter(Boolean)
+  if (segments.length < 2) return []
+
+  const rows: TimelineRow[] = []
+  // Skip the first segment (the column headers).
+  for (let i = 1; i < segments.length; i++) {
+    const cells = segments[i]
+      .split("|")
+      .map((c) => c.trim().replace(/^["'\s]+|["'\s]+$/g, ""))
+    if (cells.length < 2) continue
+    const [label, timeline, ...rest] = cells
+    if (!label || !timeline) continue
+    rows.push({ label, timeline, factor: rest.join(" — ").trim() })
+  }
+  return rows
+}
+
+/**
+ * Pull the lead paragraph out of the scraped `timelines` prose. The scrape
+ * typically prefixes the content with a duplicated heading like:
+ *   "Timelines How Long Chase Takes to Release Funds Chase is generally..."
+ * We strip the heading, then return the first sentence or two up to the
+ * point where the column-header/row dump begins ("Account Type Estimated
+ * Timeline Key Factor ..." or "Process Estimated Timeline ...").
+ */
+function extractTimelinesLead(text: string): string {
+  if (!text) return ""
+  let t = text.replace(/\s+/g, " ").trim()
+  t = t.replace(/^timelines\s*[:\-]?\s*/i, "").trim()
+  t = t.replace(/^how long .+?(?:to release funds|to process)\s*/i, "").trim()
+
+  // Cut off at the start of the embedded table dump.
+  const cutRe = /\b(Account Type|Process|Stage)\s+Estimated Timeline\b/
+  const cut = t.match(cutRe)
+  if (cut && typeof cut.index === "number") t = t.slice(0, cut.index).trim()
+
+  // Also stop before a trailing "Note:" block so it doesn't duplicate.
+  const noteIdx = t.search(/\bNote\s*:/i)
+  if (noteIdx !== -1) t = t.slice(0, noteIdx).trim()
+
+  return t
+}
+
+/**
+ * Pull the trailing "Note: ..." clause out of the scraped prose, if one
+ * exists, so it can be rendered as a distinct callout.
+ */
+function extractTimelinesNote(text: string): string {
+  if (!text) return ""
+  const m = text.match(/\bNote\s*:\s*([\s\S]+?)$/i)
+  if (!m) return ""
+  return m[1].replace(/\s+/g, " ").trim()
+}
+
+type TimelineSpeed = "fast" | "medium" | "slow"
+
+function classifyTimeline(s: string): TimelineSpeed {
+  const lower = s.toLowerCase()
+  if (/\bmonth|year/.test(lower)) return "slow"
+  if (/\bweek/.test(lower)) return "medium"
+  return "fast"
+}
+
+function speedPillClass(speed: TimelineSpeed): string {
+  switch (speed) {
+    case "fast":
+      return "bg-accent/30 text-foreground"
+    case "medium":
+      return "bg-muted text-foreground/90"
+    case "slow":
+      return "bg-muted text-foreground/70"
+  }
+}
+
+function speedDotClass(speed: TimelineSpeed): string {
+  switch (speed) {
+    case "fast":
+      return "bg-primary"
+    case "medium":
+      return "bg-muted-foreground"
+    case "slow":
+      return "bg-muted-foreground/60"
+  }
 }
 
 function AccountTypesCard({ text }: { text: string }) {

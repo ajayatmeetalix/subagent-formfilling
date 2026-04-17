@@ -37,11 +37,11 @@ export type Institution = {
   timelines: string
   tips_and_pitfalls: string
   faq: string
-  required_docs_table: unknown
-  document_checklist_table: unknown
-  account_types_table: unknown
-  timelines_table: unknown
-  state_table: unknown
+  required_docs_table: string
+  document_checklist_table: string
+  account_types_table: string
+  timelines_table: string
+  state_table: string
   always_required_docs: string
   full_page_text: string
 }
