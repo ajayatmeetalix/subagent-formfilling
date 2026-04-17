@@ -1,7 +1,6 @@
 "use client"
 
 import { formatProse } from "@/lib/jurisdictionUtils"
-import { AlertCircle } from "lucide-react"
 
 type Props = {
   overview: string
@@ -38,27 +37,27 @@ export function OverviewCard({ overview }: Props) {
   const paragraphs = formatProse(overview)
   if (paragraphs.length === 0) return null
 
-  // Separate disclaimers from main content
+  // Filter out disclaimers entirely - they are not shown
   const mainContent = paragraphs.filter(p => !isDisclaimer(p))
-  const disclaimers = paragraphs.filter(p => isDisclaimer(p))
+  if (mainContent.length === 0) return null
 
   return (
     <div className="border border-border rounded-lg p-5 bg-card">
       <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
         Overview
       </p>
-      
+
       {/* Main content with visual hierarchy */}
       <div className="flex flex-col gap-4">
         {mainContent.map((p, i) => {
           const highlighted = isKeyFact(p)
-          
+
           return (
-            <div 
-              key={i} 
+            <div
+              key={i}
               className={
-                highlighted 
-                  ? "bg-accent/10 border-l-2 border-accent pl-4 py-2 -ml-1 rounded-r" 
+                highlighted
+                  ? "bg-accent/10 border-l-2 border-accent pl-4 py-2 -ml-1 rounded-r"
                   : ""
               }
             >
@@ -69,22 +68,6 @@ export function OverviewCard({ overview }: Props) {
           )
         })}
       </div>
-
-      {/* Disclaimers in a separate callout section */}
-      {disclaimers.length > 0 && (
-        <div className="mt-5 pt-4 border-t border-border">
-          <div className="flex items-start gap-2 bg-muted/50 rounded-lg p-3">
-            <AlertCircle size={16} className="text-muted-foreground mt-0.5 shrink-0" />
-            <div className="flex flex-col gap-2">
-              {disclaimers.map((d, i) => (
-                <p key={i} className="text-xs text-muted-foreground leading-relaxed">
-                  {d}
-                </p>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   )
 }
