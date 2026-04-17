@@ -8,8 +8,8 @@ const _geist = Geist({ subsets: ["latin"] });
 const _geistMono = Geist_Mono({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: 'v0 App',
-  description: 'Created with v0',
+  title: 'Alix Probate Research - Find Court Filing Requirements by County',
+  description: 'Alix probate research platform. Access comprehensive probate filing information for courts across the United States. Find courthouse details, filing fees, required forms, and local requirements.',
   generator: 'v0.app',
   icons: {
     icon: [
@@ -36,7 +36,7 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" className="bg-background">
       <body className={`font-sans antialiased`}>
         <Suspense fallback={<div>Loading...</div>}>
           {children}

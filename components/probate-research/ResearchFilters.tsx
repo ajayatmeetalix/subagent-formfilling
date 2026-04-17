@@ -1,7 +1,8 @@
 "use client"
 
 import { useRef, useEffect, useState } from "react"
-import { Search, ChevronDown, ChevronUp, Check, ArrowLeft } from "lucide-react"
+import Link from "next/link"
+import { Search, ChevronDown, ChevronUp, Check, Scale, Home } from "lucide-react"
 import * as Select from "@radix-ui/react-select"
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
@@ -37,11 +38,11 @@ function SelectItem({ value, children }: { value: string; children: React.ReactN
   return (
     <Select.Item
       value={value}
-      className="flex items-center justify-between gap-2 px-3 py-2 text-sm text-[#1a1a2e] cursor-pointer rounded-md outline-none data-[highlighted]:bg-[#f0f0f0]"
+      className="flex items-center justify-between gap-2 px-3 py-2 text-sm text-foreground cursor-pointer rounded-md outline-none data-[highlighted]:bg-secondary"
     >
       <Select.ItemText>{children}</Select.ItemText>
       <Select.ItemIndicator>
-        <Check size={14} className="text-[#7c6fc4]" />
+        <Check size={14} className="text-primary" />
       </Select.ItemIndicator>
     </Select.Item>
   )
@@ -72,27 +73,35 @@ export function ResearchFilters({ jurisdictionData, searchParams, setParam, setP
   )
 
   return (
-    <div className="flex items-center gap-3 px-4 py-3 border-b border-[#e5e5e5] bg-white flex-shrink-0">
-      {/* Back to Estate Manager */}
-      <a
+    <div className="flex items-center gap-3 px-4 py-3 border-b border-border bg-card flex-shrink-0">
+      {/* Logo / Home Link */}
+      <Link
         href="/"
-        className="flex items-center gap-1.5 text-sm text-[#6b675f] hover:text-[#1a1a2e] transition-colors mr-1"
+        className="flex items-center gap-2 text-foreground hover:text-primary transition-colors mr-1"
       >
-        <ArrowLeft size={15} />
-        <span className="whitespace-nowrap">Estate Manager</span>
-      </a>
-      <div className="w-px h-5 bg-[#e5e5e5]" />
+        <Scale size={18} className="text-primary" />
+        <span className="font-semibold text-sm whitespace-nowrap hidden sm:inline">Alix Probate Research</span>
+      </Link>
+      <div className="w-px h-5 bg-border" />
+      {/* Home button for mobile */}
+      <Link
+        href="/"
+        className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-primary transition-colors sm:hidden"
+        title="All States"
+      >
+        <Home size={16} />
+      </Link>
       {/* Search */}
       <div className="relative w-80">
         <Search
           size={16}
-          className="absolute left-3 top-1/2 -translate-y-1/2 text-[#9b9b9b] pointer-events-none"
+          className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none"
         />
         <Input
           placeholder="Search states or counties…"
           value={localSearch}
           onChange={(e) => handleSearchChange(e.target.value)}
-          className="pl-9 h-9 text-sm border-[#e5e5e5] bg-white text-[#1a1a2e] placeholder:text-[#9b9b9b]"
+          className="pl-9 h-9 text-sm border-border bg-card text-foreground placeholder:text-muted-foreground"
         />
       </div>
 
@@ -105,22 +114,22 @@ export function ResearchFilters({ jurisdictionData, searchParams, setParam, setP
       >
         <Select.Trigger
           className={cn(
-            "flex items-center gap-2 h-9 px-3 text-sm rounded-md border border-[#e5e5e5] bg-white hover:border-[#d0d0d0] outline-none transition-colors min-w-[140px]",
-            stateValue ? "text-[#1a1a2e]" : "text-[#9b9b9b]"
+            "flex items-center gap-2 h-9 px-3 text-sm rounded-md border border-border bg-card hover:border-muted-foreground outline-none transition-colors min-w-[140px]",
+            stateValue ? "text-foreground" : "text-muted-foreground"
           )}
         >
           <Select.Value placeholder="All States" />
           <Select.Icon className="ml-auto">
-            <ChevronDown size={14} className="text-[#9b9b9b]" />
+            <ChevronDown size={14} className="text-muted-foreground" />
           </Select.Icon>
         </Select.Trigger>
         <Select.Portal>
           <Select.Content
-            className="z-50 bg-white rounded-lg border border-[#e5e5e5] shadow-lg p-1 max-h-72 overflow-hidden"
+            className="z-50 bg-card rounded-lg border border-border shadow-lg p-1 max-h-72 overflow-hidden"
             position="popper"
             sideOffset={4}
           >
-            <Select.ScrollUpButton className="flex items-center justify-center py-1 text-[#9b9b9b]">
+            <Select.ScrollUpButton className="flex items-center justify-center py-1 text-muted-foreground">
               <ChevronUp size={14} />
             </Select.ScrollUpButton>
               <Select.Viewport className="max-h-64 overflow-y-auto">
@@ -131,7 +140,7 @@ export function ResearchFilters({ jurisdictionData, searchParams, setParam, setP
                 </SelectItem>
               ))}
             </Select.Viewport>
-            <Select.ScrollDownButton className="flex items-center justify-center py-1 text-[#9b9b9b]">
+            <Select.ScrollDownButton className="flex items-center justify-center py-1 text-muted-foreground">
               <ChevronDown size={14} />
             </Select.ScrollDownButton>
           </Select.Content>
@@ -145,18 +154,18 @@ export function ResearchFilters({ jurisdictionData, searchParams, setParam, setP
       >
         <Select.Trigger
           className={cn(
-            "flex items-center gap-2 h-9 px-3 text-sm rounded-md border border-[#e5e5e5] bg-white hover:border-[#d0d0d0] outline-none transition-colors min-w-[160px]",
-            efilingValue ? "text-[#1a1a2e]" : "text-[#9b9b9b]"
+            "flex items-center gap-2 h-9 px-3 text-sm rounded-md border border-border bg-card hover:border-muted-foreground outline-none transition-colors min-w-[160px]",
+            efilingValue ? "text-foreground" : "text-muted-foreground"
           )}
         >
           <Select.Value placeholder="All E-Filing" />
           <Select.Icon className="ml-auto">
-            <ChevronDown size={14} className="text-[#9b9b9b]" />
+            <ChevronDown size={14} className="text-muted-foreground" />
           </Select.Icon>
         </Select.Trigger>
         <Select.Portal>
           <Select.Content
-            className="z-50 bg-white rounded-lg border border-[#e5e5e5] shadow-lg p-1"
+            className="z-50 bg-card rounded-lg border border-border shadow-lg p-1"
             position="popper"
             sideOffset={4}
           >

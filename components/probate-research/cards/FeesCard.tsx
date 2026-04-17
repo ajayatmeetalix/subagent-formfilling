@@ -24,8 +24,8 @@ export function FeesCard({ fees }: Props) {
   }
 
   return (
-    <div className="border border-[#e5e5e5] rounded-lg p-4 bg-white">
-      <p className="text-xs font-semibold text-[#6b675f] uppercase tracking-wide mb-3">
+    <div className="border border-border rounded-lg p-4 bg-card">
+      <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">
         Fees
       </p>
       <div className="flex flex-col">
@@ -36,19 +36,19 @@ export function FeesCard({ fees }: Props) {
           return (
             <div key={i}>
               <div className="py-2">
-                <p className="text-sm text-[#1a1a2e]">
+                <p className="text-sm text-foreground">
                   {isExpanded || !isLong ? value : `${value.slice(0, 120)}…`}
                 </p>
                 {isLong && (
                   <button
                     onClick={() => toggleExpand(i)}
-                    className="text-xs text-[#7c6fc4] hover:underline mt-0.5"
+                    className="text-xs text-primary hover:underline mt-0.5"
                   >
                     {isExpanded ? "Show less" : "Show more"}
                   </button>
                 )}
               </div>
-              {i < fees.length - 1 && <hr className="border-[#f0f0f0]" />}
+              {i < fees.length - 1 && <hr className="border-secondary" />}
             </div>
           )
         })}

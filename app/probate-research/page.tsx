@@ -59,7 +59,7 @@ export default function ProbateResearchPage() {
   }
 
   return (
-    <div className="flex flex-col h-screen bg-[#f8f7f5]">
+    <div className="flex flex-col h-screen bg-secondary">
       <ResearchFilters
         jurisdictionData={jurisdictionData}
         searchParams={searchParams}
@@ -71,7 +71,7 @@ export default function ProbateResearchPage() {
           defaultSize={25}
           minSize={20}
           maxSize={35}
-          className="border-r border-[#e5e5e5]"
+          className="border-r border-border bg-card"
         >
           <StateCountyList
             filteredData={filteredData}
@@ -82,8 +82,8 @@ export default function ProbateResearchPage() {
             setParams={setParams}
           />
         </Panel>
-        <PanelResizeHandle className="w-px bg-[#e5e5e5] hover:bg-[#7c6fc4] transition-colors cursor-col-resize" />
-        <Panel defaultSize={75}>
+        <PanelResizeHandle className="w-px bg-border hover:bg-primary transition-colors cursor-col-resize" />
+        <Panel defaultSize={75} className="bg-secondary">
           <CountyDetailPanel
             jurisdictionData={jurisdictionData}
             selectedState={selectedState}

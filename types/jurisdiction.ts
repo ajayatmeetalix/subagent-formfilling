@@ -31,7 +31,7 @@ export type StateQuickReference = {
 export type JurisdictionCounty = {
   name: string          // ⚠️ SCRAPED NOISE — do not display. Use slug.
   slug: string          // ✅ Stable ID. e.g. "jefferson-county"
-  url: string           // Link to SwiftProbate source page
+  url: string           // Source page URL (not displayed)
   stateSlug: string     // Parent state slug
   lastUpdated: string | null
   timeline: string | null

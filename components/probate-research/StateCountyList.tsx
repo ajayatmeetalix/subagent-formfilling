@@ -66,7 +66,7 @@ export function StateCountyList({
 
   if (filteredData.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center h-full py-16 text-[#9b9b9b]">
+      <div className="flex flex-col items-center justify-center h-full py-16 text-muted-foreground">
         <SearchX size={32} className="mb-3" />
         <p className="text-sm">No counties match your search</p>
       </div>
@@ -90,53 +90,55 @@ export function StateCountyList({
                 <Collapsible.Trigger asChild>
                   <button
                     className={cn(
-                      "flex items-center w-full px-3 py-2 text-sm hover:bg-[#f0f0f0] transition-colors text-left",
-                      isStateSelected && !selectedCountySlug && "bg-[#f0f0f0]"
+                      "flex items-center w-full px-3 py-2 text-sm hover:bg-secondary transition-colors text-left",
+                      isStateSelected && !selectedCountySlug && "bg-secondary"
                     )}
                     onClick={() => setParam("state", state.slug)}
                   >
                     {isExpanded ? (
-                      <ChevronDown size={14} className="mr-2 text-[#9b9b9b] shrink-0" />
+                      <ChevronDown size={14} className="mr-2 text-muted-foreground shrink-0" />
                     ) : (
-                      <ChevronRight size={14} className="mr-2 text-[#9b9b9b] shrink-0" />
+                      <ChevronRight size={14} className="mr-2 text-muted-foreground shrink-0" />
                     )}
-                    <span className="flex-1 font-medium text-[#1a1a2e]">
+                    <span className="flex-1 font-medium text-foreground">
                       {slugToDisplayName(state.slug)}
                     </span>
-                    <span className="text-xs text-[#9b9b9b] ml-2">
+                    <span className="text-xs text-muted-foreground ml-2">
                       ({state.counties.length})
                     </span>
                   </button>
                 </Collapsible.Trigger>
                 <Collapsible.Content>
-                  {state.counties.map((county) => {
-                    const isSelected =
-                      isStateSelected && selectedCountySlug === county.slug
+                  {[...state.counties]
+                    .sort((a, b) => slugToDisplayName(a.slug).localeCompare(slugToDisplayName(b.slug)))
+                    .map((county) => {
+                      const isSelected =
+                        isStateSelected && selectedCountySlug === county.slug
 
-                    return (
-                      <button
-                        key={county.slug}
-                        onClick={() => selectCounty(state.slug, county.slug)}
-                        className={cn(
-                          "flex items-center w-full pl-8 pr-3 py-1.5 text-sm transition-colors text-left",
-                          isSelected
-                            ? "bg-[#7c6fc4] text-white"
-                            : "text-[#3d3d3d] hover:bg-[#f0f0f0]"
-                        )}
-                      >
-                        <span className="flex-1">{slugToDisplayName(county.slug)}</span>
-                        {county.efilingRequired === true && (
-                          <Zap
-                            size={12}
-                            className={cn(
-                              "ml-1 shrink-0",
-                              isSelected ? "text-white" : "text-green-600"
-                            )}
-                          />
-                        )}
-                      </button>
-                    )
-                  })}
+                      return (
+                        <button
+                          key={county.slug}
+                          onClick={() => selectCounty(state.slug, county.slug)}
+                          className={cn(
+                            "flex items-center w-full pl-8 pr-3 py-1.5 text-sm transition-colors text-left",
+                            isSelected
+                              ? "bg-primary text-primary-foreground"
+                              : "text-foreground hover:bg-secondary"
+                          )}
+                        >
+                          <span className="flex-1">{slugToDisplayName(county.slug)}</span>
+                          {county.efilingRequired === true && (
+                            <Zap
+                              size={12}
+                              className={cn(
+                                "ml-1 shrink-0",
+                                isSelected ? "text-primary-foreground" : "text-accent-foreground"
+                              )}
+                            />
+                          )}
+                        </button>
+                      )
+                    })}
                 </Collapsible.Content>
               </Collapsible.Root>
             )
@@ -145,9 +147,9 @@ export function StateCountyList({
       </ScrollArea.Viewport>
       <ScrollArea.Scrollbar
         orientation="vertical"
-        className="flex select-none touch-none p-0.5 w-2 bg-transparent transition-colors hover:bg-[#f0f0f0]"
+        className="flex select-none touch-none p-0.5 w-2 bg-transparent transition-colors hover:bg-secondary"
       >
-        <ScrollArea.Thumb className="flex-1 bg-[#d0d0d0] rounded-full relative" />
+        <ScrollArea.Thumb className="flex-1 bg-muted rounded-full relative" />
       </ScrollArea.Scrollbar>
     </ScrollArea.Root>
   )
