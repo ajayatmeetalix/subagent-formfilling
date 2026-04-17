@@ -54,12 +54,32 @@ export function CountyDetailPanel({ selectedState, selectedCounty }: Props) {
                 {abbr ? ` · ${abbr}` : ""}
               </p>
             </div>
-            {selectedCounty.lastUpdated && (
-              <div className="flex items-center gap-1.5 text-xs text-muted-foreground shrink-0 mt-1">
-                <CalendarDays size={12} />
-                <span>Updated {selectedCounty.lastUpdated}</span>
-              </div>
-            )}
+            <div className="flex flex-col items-end gap-2 shrink-0 mt-1">
+              {selectedCounty.lastUpdated && (
+                <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <CalendarDays size={12} />
+                  <span>Updated {selectedCounty.lastUpdated}</span>
+                </div>
+              )}
+              {hasEfilingInfo && (
+                <div className="flex items-center flex-wrap justify-end gap-2">
+                  <EfilingChip
+                    efilingRequired={selectedCounty.efilingRequired}
+                    variant="full"
+                  />
+                  {selectedCounty.efilingRequired === true && efilingPortalUrl && (
+                    <a
+                      href={efilingPortalUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-xs text-primary hover:underline inline-flex items-center gap-1"
+                    >
+                      E-Filing Portal <ExternalLink size={11} />
+                    </a>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
           <hr className="border-border mt-4" />
         </div>
@@ -79,28 +99,6 @@ export function CountyDetailPanel({ selectedState, selectedCounty }: Props) {
           {hasTimelines && <TimelinesCard timelines={selectedCounty.estimatedTimelines!} />}
 
           <CourthouseCard county={selectedCounty} />
-
-          {/* E-Filing section */}
-          {hasEfilingInfo && (
-            <div className="border border-border rounded-lg p-4 bg-card">
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">
-                E-Filing
-              </p>
-              <div className="flex items-center flex-wrap gap-2">
-                <EfilingChip efilingRequired={selectedCounty.efilingRequired} variant="full" />
-                {selectedCounty.efilingRequired === true && efilingPortalUrl && (
-                  <a
-                    href={efilingPortalUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-xs text-primary hover:underline inline-flex items-center gap-1"
-                  >
-                    E-Filing Portal <ExternalLink size={11} />
-                  </a>
-                )}
-              </div>
-            </div>
-          )}
 
           {(selectedCounty.filingSteps?.length ?? 0) > 0 && (
             <FilingStepsCard steps={selectedCounty.filingSteps!} />
