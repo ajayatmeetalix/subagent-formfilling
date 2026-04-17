@@ -819,6 +819,7 @@ function extractTipHeadline(
     "Most", "Many", "Some", "Any", "Every", "Each",
     "Missed", "Regular", "Failure", "Direct",
     "Because", "However", "Although", "Though",
+    "Unlike", "Despite", "Like",
   ])
   const MAX_WORDS = 9
   const MIN_WORDS = 2
@@ -846,9 +847,9 @@ function extractTipHeadline(
   // phrase via parity of quote characters seen so far, so the headline
   // doesn't close mid-quote on a body-starter word.
   const MAX_CONTENT_WORDS = 5 // non-stopword cap outside of quotes
-  let insideQuote = false
-  let headlineEndIdx = 0
-  let contentWords = 0
+  let insideQuote: boolean = false
+  let headlineEndIdx: number = 0
+  let contentWords: number = 0
   for (let i = 0; i < Math.min(words.length, MAX_WORDS + 2); i++) {
     const w = words[i].text
     const stripped = w.replace(/[^a-zA-Z']/g, "")
@@ -862,9 +863,9 @@ function extractTipHeadline(
 
     // Toggle quote parity: each " character flips the in-quote state.
     const quoteCount = (w.match(/["“”]/g) || []).length
-    const willBeInsideQuote =
+    const willBeInsideQuote: boolean =
       quoteCount % 2 === 1 ? !insideQuote : insideQuote
-    const startsInsideQuote = insideQuote
+    const startsInsideQuote: boolean = insideQuote
 
     // Stop when we hit the institution's first name AND we already have
     // a decent prefix — it's almost always the subject of the body.
