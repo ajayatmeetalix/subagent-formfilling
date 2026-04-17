@@ -2,26 +2,98 @@
 
 import { useState, useMemo } from "react"
 import Link from "next/link"
-import { Search, MapPin, ChevronRight, FileText, Scale, Building2 } from "lucide-react"
-import { Input } from "@/components/ui/input"
+import { useRouter } from "next/navigation"
+import {
+  MapPin,
+  ChevronRight,
+  FileText,
+  Scale,
+  Building2,
+  Sparkles,
+  ArrowRight,
+  Landmark,
+} from "lucide-react"
 import rawJurisdictionData from "../swiftprobate_full.json"
+import rawInstitutions from "../swiftprobate_institutions.json"
 import type { JurisdictionState } from "@/types/jurisdiction"
+import type { Institution } from "@/types/institution"
 import { slugToDisplayName, stateSlugToAbbr } from "@/lib/jurisdictionUtils"
+import {
+  groupInstitutionsByCategory,
+  getCategoryIcon,
+} from "@/lib/institutionUtils"
+import { SearchCombobox, type Suggestion } from "@/components/probate-research/SearchCombobox"
 
 const jurisdictionData = rawJurisdictionData as JurisdictionState[]
+const institutionData = rawInstitutions as Institution[]
 
 // Group states by region
 const REGIONS: Record<string, string[]> = {
-  "Northeast": ["connecticut", "maine", "massachusetts", "new-hampshire", "new-jersey", "new-york", "pennsylvania", "rhode-island", "vermont"],
-  "Southeast": ["alabama", "arkansas", "florida", "georgia", "kentucky", "louisiana", "maryland", "mississippi", "north-carolina", "south-carolina", "tennessee", "virginia", "west-virginia", "district-of-columbia", "delaware"],
-  "Midwest": ["illinois", "indiana", "iowa", "kansas", "michigan", "minnesota", "missouri", "nebraska", "north-dakota", "ohio", "south-dakota", "wisconsin"],
-  "Southwest": ["arizona", "new-mexico", "oklahoma", "texas"],
-  "West": ["alaska", "california", "colorado", "hawaii", "idaho", "montana", "nevada", "oregon", "utah", "washington", "wyoming"],
+  Northeast: [
+    "connecticut",
+    "maine",
+    "massachusetts",
+    "new-hampshire",
+    "new-jersey",
+    "new-york",
+    "pennsylvania",
+    "rhode-island",
+    "vermont",
+  ],
+  Southeast: [
+    "alabama",
+    "arkansas",
+    "florida",
+    "georgia",
+    "kentucky",
+    "louisiana",
+    "maryland",
+    "mississippi",
+    "north-carolina",
+    "south-carolina",
+    "tennessee",
+    "virginia",
+    "west-virginia",
+    "district-of-columbia",
+    "delaware",
+  ],
+  Midwest: [
+    "illinois",
+    "indiana",
+    "iowa",
+    "kansas",
+    "michigan",
+    "minnesota",
+    "missouri",
+    "nebraska",
+    "north-dakota",
+    "ohio",
+    "south-dakota",
+    "wisconsin",
+  ],
+  Southwest: ["arizona", "new-mexico", "oklahoma", "texas"],
+  West: [
+    "alaska",
+    "california",
+    "colorado",
+    "hawaii",
+    "idaho",
+    "montana",
+    "nevada",
+    "oregon",
+    "utah",
+    "washington",
+    "wyoming",
+  ],
 }
 
-export default function ProbateResearchLanding() {
+type Dataset = "all" | "jurisdictions" | "institutions"
+
+export default function ResearchNexusLanding() {
+  const router = useRouter()
   const [searchQuery, setSearchQuery] = useState("")
   const [activeRegion, setActiveRegion] = useState<string | null>(null)
+  const [dataset, setDataset] = useState<Dataset>("all")
 
   const filteredStates = useMemo(() => {
     const query = searchQuery.toLowerCase().trim()
@@ -30,64 +102,100 @@ export default function ProbateResearchLanding() {
     return jurisdictionData.filter((state) => {
       const stateName = slugToDisplayName(state.slug).toLowerCase()
       const stateAbbr = (stateSlugToAbbr(state.slug) || "").toLowerCase()
-      
-      // Check if state name or abbreviation matches
-      if (stateName.includes(query) || stateAbbr.includes(query)) {
-        return true
-      }
-      
-      // Check if any county name matches
-      return state.counties.some((county) => {
-        const countyName = slugToDisplayName(county.slug).toLowerCase()
-        return countyName.includes(query)
-      })
+      if (stateName.includes(query) || stateAbbr.includes(query)) return true
+      return state.counties.some((county) =>
+        slugToDisplayName(county.slug).toLowerCase().includes(query)
+      )
     })
   }, [searchQuery])
 
   const statesInRegion = useMemo(() => {
     if (!activeRegion) return filteredStates
-
     const regionSlugs = REGIONS[activeRegion] || []
     return filteredStates.filter((state) => regionSlugs.includes(state.slug))
   }, [activeRegion, filteredStates])
 
-  const totalCounties = useMemo(() => {
-    return jurisdictionData.reduce((acc, state) => acc + state.counties.length, 0)
-  }, [])
+  const totalCounties = useMemo(
+    () =>
+      jurisdictionData.reduce((acc, state) => acc + state.counties.length, 0),
+    []
+  )
+
+  const groupedInstitutions = useMemo(
+    () => groupInstitutionsByCategory(institutionData),
+    []
+  )
+
+  const handleSelectSuggestion = (s: Suggestion) => {
+    const params = new URLSearchParams()
+    if (s.kind === "state") {
+      params.set("tab", "jurisdictions")
+      params.set("state", s.stateSlug)
+    } else if (s.kind === "county") {
+      params.set("tab", "jurisdictions")
+      params.set("state", s.stateSlug)
+      params.set("county", s.countySlug)
+    } else {
+      params.set("tab", "institutions")
+      params.set("institution", s.institutionSlug)
+      params.set("category", s.category)
+    }
+    router.push(`/probate-research?${params.toString()}`)
+  }
 
   return (
     <div className="min-h-screen bg-secondary">
       {/* Header */}
       <header className="bg-primary text-primary-foreground">
         <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <Scale className="w-6 h-6 text-accent" />
-            <span className="text-lg font-semibold">Alix Probate Research</span>
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-md bg-accent text-accent-foreground flex items-center justify-center">
+              <Sparkles size={16} />
+            </div>
+            <span className="text-lg font-semibold">Alix Research Nexus</span>
           </div>
+          <Link
+            href="/probate-research"
+            className="hidden sm:inline-flex items-center gap-1.5 text-sm text-primary-foreground/80 hover:text-primary-foreground transition-colors"
+          >
+            Open workspace
+            <ArrowRight size={14} />
+          </Link>
         </div>
       </header>
 
       {/* Hero Section */}
-      <section className="bg-primary text-primary-foreground pb-16 pt-12">
+      <section className="bg-primary text-primary-foreground pb-16 pt-14">
         <div className="max-w-4xl mx-auto px-6 text-center">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-accent/20 text-accent mb-5 text-xs font-medium tracking-wide uppercase">
+            <Sparkles size={12} />
+            Institutional intelligence for probate professionals
+          </div>
           <h1 className="text-4xl md:text-5xl font-bold tracking-tight text-balance mb-4">
-            Probate Requirements by Jurisdiction
+            One search. Every jurisdiction. Every institution.
           </h1>
           <p className="text-lg text-primary-foreground/70 max-w-2xl mx-auto mb-8 text-pretty">
-            Access comprehensive probate filing information for courts across the United States. 
-            Find courthouse details, filing fees, required forms, and local requirements.
+            Search probate courts across the United States and the
+            institutions that hold your decedent&apos;s assets — filter by
+            state, county, or institution to move faster.
           </p>
 
-          {/* Search Bar */}
-          <div className="relative max-w-xl mx-auto">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
-            <Input
-              type="text"
-              placeholder="Search by state or county name..."
+          {/* Hero Autocomplete Search */}
+          <div className="max-w-2xl mx-auto text-left">
+            <SearchCombobox
+              jurisdictionData={jurisdictionData}
+              institutions={institutionData}
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full h-14 pl-12 pr-4 text-base bg-card border-0 text-foreground placeholder:text-muted-foreground rounded-xl shadow-lg"
+              onChange={setSearchQuery}
+              onSelectSuggestion={handleSelectSuggestion}
+              placeholder="Try 'Harris County', 'Chase', or 'California'…"
+              size="lg"
+              inputClassName="shadow-xl"
             />
+            <p className="mt-3 text-xs text-primary-foreground/60 text-center">
+              Start typing to see live suggestions across states, counties, and
+              institutions. Use ↑ ↓ to navigate, Enter to open.
+            </p>
           </div>
         </div>
       </section>
@@ -96,72 +204,125 @@ export default function ProbateResearchLanding() {
       <section className="bg-card border-b border-border py-6">
         <div className="max-w-7xl mx-auto px-6">
           <div className="flex flex-wrap justify-center gap-8 md:gap-16">
-            <div className="text-center">
-              <div className="text-3xl font-bold text-foreground">{jurisdictionData.length}</div>
-              <div className="text-sm text-muted-foreground">States & Territories</div>
-            </div>
-            <div className="text-center">
-              <div className="text-3xl font-bold text-foreground">{totalCounties.toLocaleString()}</div>
-              <div className="text-sm text-muted-foreground">Counties Covered</div>
-            </div>
-            <div className="text-center">
-              <div className="text-3xl font-bold text-foreground">50+</div>
-              <div className="text-sm text-muted-foreground">Data Points Per County</div>
-            </div>
+            <Stat
+              value={jurisdictionData.length.toString()}
+              label="States & Territories"
+            />
+            <Stat
+              value={totalCounties.toLocaleString()}
+              label="Counties Covered"
+            />
+            <Stat
+              value={institutionData.length.toString()}
+              label="Institutions Tracked"
+            />
+            <Stat
+              value={groupedInstitutions.length.toString()}
+              label="Institution Categories"
+            />
           </div>
         </div>
       </section>
 
-      {/* Region Filter */}
+      {/* Dataset Toggle */}
       <section className="bg-muted border-b border-border py-4">
         <div className="max-w-7xl mx-auto px-6">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-sm text-muted-foreground mr-2">Filter by region:</span>
-            <button
-              onClick={() => setActiveRegion(null)}
-              className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-                activeRegion === null
-                  ? "bg-primary text-primary-foreground"
-                  : "bg-card text-muted-foreground hover:bg-border border border-border"
-              }`}
+            <span className="text-sm text-muted-foreground mr-2">Browse:</span>
+            <DatasetButton
+              active={dataset === "all"}
+              onClick={() => setDataset("all")}
             >
-              All States
-            </button>
-            {Object.keys(REGIONS).map((region) => (
-              <button
-                key={region}
-                onClick={() => setActiveRegion(region)}
-                className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-                  activeRegion === region
-                    ? "bg-primary text-primary-foreground"
-                    : "bg-card text-muted-foreground hover:bg-border border border-border"
-                }`}
-              >
-                {region}
-              </button>
-            ))}
+              All Datasets
+            </DatasetButton>
+            <DatasetButton
+              active={dataset === "jurisdictions"}
+              onClick={() => setDataset("jurisdictions")}
+            >
+              <MapPin size={14} className="mr-1.5" />
+              Jurisdictions
+            </DatasetButton>
+            <DatasetButton
+              active={dataset === "institutions"}
+              onClick={() => setDataset("institutions")}
+            >
+              <Landmark size={14} className="mr-1.5" />
+              Institutions
+            </DatasetButton>
           </div>
         </div>
       </section>
 
-      {/* States Grid */}
-      <section className="py-12">
-        <div className="max-w-7xl mx-auto px-6">
-          {statesInRegion.length === 0 ? (
-            <div className="text-center py-16">
-              <MapPin className="w-12 h-12 text-muted mx-auto mb-4" />
-              <h3 className="text-lg font-medium text-foreground mb-2">No states found</h3>
-              <p className="text-muted-foreground">Try adjusting your search or filter criteria.</p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-              {statesInRegion.map((state) => (
-                <StateCard key={state.slug} state={state} />
+      {/* Jurisdictions Section */}
+      {(dataset === "all" || dataset === "jurisdictions") && (
+        <section className="py-12">
+          <div className="max-w-7xl mx-auto px-6">
+            <SectionHeading
+              eyebrow="Jurisdictions"
+              title="Probate courts by state"
+              description="Court filing requirements, fees, timelines, and local rules across every state."
+            />
+
+            {/* Region Filter */}
+            <div className="flex flex-wrap items-center gap-2 mb-6">
+              <span className="text-sm text-muted-foreground mr-2">
+                Region:
+              </span>
+              <RegionButton
+                active={activeRegion === null}
+                onClick={() => setActiveRegion(null)}
+              >
+                All
+              </RegionButton>
+              {Object.keys(REGIONS).map((region) => (
+                <RegionButton
+                  key={region}
+                  active={activeRegion === region}
+                  onClick={() => setActiveRegion(region)}
+                >
+                  {region}
+                </RegionButton>
               ))}
             </div>
-          )}
-        </div>
-      </section>
+
+            {statesInRegion.length === 0 ? (
+              <EmptyState />
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                {statesInRegion.map((state) => (
+                  <StateCard key={state.slug} state={state} />
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* Institutions Section */}
+      {(dataset === "all" || dataset === "institutions") && (
+        <section
+          className={`py-12 ${dataset === "all" ? "bg-card border-t border-border" : ""}`}
+        >
+          <div className="max-w-7xl mx-auto px-6">
+            <SectionHeading
+              eyebrow="Institutions"
+              title="Banks, brokerages & providers"
+              description="Estate services contacts, notification processes, and required documents for the institutions holding the estate's assets."
+            />
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+              {groupedInstitutions.map(({ category, items }) => (
+                <CategoryCard
+                  key={category}
+                  category={category}
+                  count={items.length}
+                  sampleNames={items.slice(0, 3).map((i) => i.institution_name)}
+                />
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Features Section */}
       <section className="bg-card border-t border-border py-16">
@@ -172,18 +333,18 @@ export default function ProbateResearchLanding() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
             <FeatureCard
               icon={<Building2 className="w-6 h-6" />}
-              title="Courthouse Details"
-              description="Complete contact information including addresses, phone numbers, fax, and office hours for each probate court."
+              title="Courthouse & Estate Contacts"
+              description="Verified phone, fax, addresses, and hours for probate courts and institutional estate services teams."
             />
             <FeatureCard
               icon={<FileText className="w-6 h-6" />}
-              title="Filing Requirements"
-              description="Step-by-step filing procedures, required forms, local requirements, and e-filing information where available."
+              title="Filing & Notification Requirements"
+              description="Step-by-step filing procedures for courts and notification processes for every institution category."
             />
             <FeatureCard
               icon={<Scale className="w-6 h-6" />}
-              title="Fees & Timelines"
-              description="Current filing fees, payment methods accepted, and estimated processing timelines for each jurisdiction."
+              title="Fees, Timelines & Forms"
+              description="Current filing fees, realistic timelines, and required forms — standardized across jurisdictions and institutions."
             />
           </div>
         </div>
@@ -192,10 +353,106 @@ export default function ProbateResearchLanding() {
       {/* Footer */}
       <footer className="bg-primary text-primary-foreground/70 py-8">
         <div className="max-w-7xl mx-auto px-6 text-center text-sm">
-          <p className="text-primary-foreground">Alix Probate Research Database</p>
-          <p className="mt-1">Data sourced from official court records and legal resources.</p>
+          <p className="text-primary-foreground">Alix Research Nexus</p>
+          <p className="mt-1">
+            Institutional and jurisdictional data sourced from official court
+            records and institutional estate services.
+          </p>
         </div>
       </footer>
+    </div>
+  )
+}
+
+function Stat({ value, label }: { value: string; label: string }) {
+  return (
+    <div className="text-center">
+      <div className="text-3xl font-bold text-foreground">{value}</div>
+      <div className="text-sm text-muted-foreground">{label}</div>
+    </div>
+  )
+}
+
+function DatasetButton({
+  active,
+  onClick,
+  children,
+}: {
+  active: boolean
+  onClick: () => void
+  children: React.ReactNode
+}) {
+  return (
+    <button
+      onClick={onClick}
+      className={`inline-flex items-center px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+        active
+          ? "bg-primary text-primary-foreground"
+          : "bg-card text-muted-foreground hover:bg-border border border-border"
+      }`}
+    >
+      {children}
+    </button>
+  )
+}
+
+function RegionButton({
+  active,
+  onClick,
+  children,
+}: {
+  active: boolean
+  onClick: () => void
+  children: React.ReactNode
+}) {
+  return (
+    <button
+      onClick={onClick}
+      className={`px-3.5 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+        active
+          ? "bg-primary text-primary-foreground"
+          : "bg-card text-muted-foreground hover:bg-border border border-border"
+      }`}
+    >
+      {children}
+    </button>
+  )
+}
+
+function SectionHeading({
+  eyebrow,
+  title,
+  description,
+}: {
+  eyebrow: string
+  title: string
+  description: string
+}) {
+  return (
+    <div className="mb-8 max-w-2xl">
+      <div className="text-xs font-semibold uppercase tracking-widest text-accent-foreground/80 mb-2">
+        {eyebrow}
+      </div>
+      <h2 className="text-2xl md:text-3xl font-bold text-foreground mb-2 text-balance">
+        {title}
+      </h2>
+      <p className="text-sm md:text-base text-muted-foreground text-pretty">
+        {description}
+      </p>
+    </div>
+  )
+}
+
+function EmptyState() {
+  return (
+    <div className="text-center py-16">
+      <MapPin className="w-12 h-12 text-muted mx-auto mb-4" />
+      <h3 className="text-lg font-medium text-foreground mb-2">
+        No matches found
+      </h3>
+      <p className="text-muted-foreground">
+        Try adjusting your search or filter criteria.
+      </p>
     </div>
   )
 }
@@ -207,7 +464,7 @@ function StateCard({ state }: { state: JurisdictionState }) {
 
   return (
     <Link
-      href={`/probate-research?state=${state.slug}`}
+      href={`/probate-research?tab=jurisdictions&state=${state.slug}`}
       className="group bg-card rounded-xl border border-border p-5 hover:border-primary hover:shadow-md transition-all"
     >
       <div className="flex items-start justify-between mb-3">
@@ -228,9 +485,47 @@ function StateCard({ state }: { state: JurisdictionState }) {
       </div>
       {state.smallEstateThreshold && (
         <div className="text-xs text-muted-foreground bg-secondary rounded-lg px-3 py-2">
-          Small estate threshold: ${state.smallEstateThreshold.toLocaleString()}
+          Small estate threshold: $
+          {state.smallEstateThreshold.toLocaleString()}
         </div>
       )}
+    </Link>
+  )
+}
+
+function CategoryCard({
+  category,
+  count,
+  sampleNames,
+}: {
+  category: string
+  count: number
+  sampleNames: string[]
+}) {
+  const Icon = getCategoryIcon(category)
+  const href = `/probate-research?tab=institutions&category=${encodeURIComponent(
+    category
+  )}`
+  return (
+    <Link
+      href={href}
+      className="group bg-card rounded-xl border border-border p-5 hover:border-primary hover:shadow-md transition-all flex flex-col"
+    >
+      <div className="flex items-start justify-between mb-3">
+        <div className="w-10 h-10 rounded-lg bg-accent/30 text-accent-foreground flex items-center justify-center group-hover:bg-accent transition-colors">
+          <Icon size={18} />
+        </div>
+        <ChevronRight className="w-5 h-5 text-muted group-hover:text-primary transition-colors" />
+      </div>
+      <h3 className="font-semibold text-foreground group-hover:text-primary transition-colors text-pretty">
+        {category}
+      </h3>
+      <p className="text-xs text-muted-foreground mt-1 mb-3">
+        {count} {count === 1 ? "institution" : "institutions"}
+      </p>
+      <p className="text-xs text-muted-foreground mt-auto line-clamp-2">
+        {sampleNames.join(" · ")}
+      </p>
     </Link>
   )
 }
@@ -250,7 +545,9 @@ function FeatureCard({
         {icon}
       </div>
       <h3 className="font-semibold text-foreground mb-2">{title}</h3>
-      <p className="text-sm text-muted-foreground leading-relaxed">{description}</p>
+      <p className="text-sm text-muted-foreground leading-relaxed">
+        {description}
+      </p>
     </div>
   )
 }
