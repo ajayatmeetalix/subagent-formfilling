@@ -381,7 +381,6 @@ export function ResearchFilters({
           q={q}
           stateValue={stateValue}
           efilingValue={efilingValue}
-          categoryValue={categoryValue}
           tab={tab}
           setParams={setParams}
           setLocalSearch={setLocalSearch}
@@ -437,7 +436,6 @@ function ActiveFilterChips({
   q,
   stateValue,
   efilingValue,
-  categoryValue,
   tab,
   setParams,
   setLocalSearch,
@@ -445,7 +443,6 @@ function ActiveFilterChips({
   q: string
   stateValue: string
   efilingValue: string
-  categoryValue: string
   tab: "jurisdictions" | "institutions"
   setParams: (updates: Record<string, string | null>) => void
   setLocalSearch: (v: string) => void
@@ -481,13 +478,9 @@ function ActiveFilterChips({
       onRemove: () => setParams({ efiling: null }),
     })
   }
-  if (tab === "institutions" && categoryValue) {
-    chips.push({
-      key: "category",
-      label: `Category: ${categoryValue}`,
-      onRemove: () => setParams({ category: null, institution: null }),
-    })
-  }
+  // Category is intentionally not surfaced as an active-filter chip —
+  // it is already represented by the dedicated category dropdown in the
+  // filter bar, so adding a chip here would duplicate the same signal.
 
   if (chips.length === 0) return null
 

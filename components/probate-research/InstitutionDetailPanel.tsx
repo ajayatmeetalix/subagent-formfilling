@@ -21,7 +21,7 @@ import {
 } from "lucide-react"
 import * as ScrollArea from "@radix-ui/react-scroll-area"
 import { cleanUrl, formatProse } from "@/lib/jurisdictionUtils"
-import { getCategoryIcon, getCategoryBlurb } from "@/lib/institutionUtils"
+import { getCategoryIcon } from "@/lib/institutionUtils"
 import type { Institution } from "@/types/institution"
 
 type Props = {
@@ -84,24 +84,6 @@ export function InstitutionDetailPanel({ institution }: Props) {
 
         {/* Cards */}
         <div className="px-6 pb-6 flex flex-col gap-4">
-          {/* Category context */}
-          {getCategoryBlurb(institution.category) && (
-            <section className="border border-border rounded-xl px-5 py-4 bg-card shadow-[0_1px_0_0_rgba(0,0,0,0.02)]">
-              <header className="flex items-center gap-2 mb-2">
-                <span
-                  aria-hidden="true"
-                  className="inline-block h-3.5 w-[3px] rounded-full bg-muted-foreground/40"
-                />
-                <h3 className="text-[11px] font-semibold text-muted-foreground uppercase tracking-[0.14em]">
-                  Category
-                </h3>
-              </header>
-              <p className="text-[15px] leading-6 text-foreground/85">
-                {getCategoryBlurb(institution.category)}
-              </p>
-            </section>
-          )}
-
           {/* Contact */}
           <ContactCard institution={institution} />
 
