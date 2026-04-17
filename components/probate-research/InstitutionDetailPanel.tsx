@@ -804,7 +804,23 @@ function extractTipHeadline(
     "of", "to", "in", "on", "at", "by", "for", "from", "with",
     "as", "into", "per", "vs", "via",
   ])
-  const MAX_WORDS = 8
+  // Capitalized words that in practice always START a new clause, so they
+  // terminate the Title-Case headline even though they look title-cased.
+  // Example tip: "Check for 'Spousal Continuation' If you are..." —
+  // "If" should close the headline at "Check for 'Spousal Continuation'",
+  // not extend it into the body.
+  const BODY_STARTERS = new Set([
+    "If", "When", "Once", "Before", "After", "While", "Where", "Why",
+    "The", "A", "An", "These", "This", "That", "Those",
+    "You", "Your", "Yours",
+    "We", "Our", "Us",
+    "It", "Its", "They", "Their", "Them",
+    "He", "She", "His", "Her", "Hers",
+    "Most", "Many", "Some", "Any", "Every", "Each",
+    "Missed", "Regular", "Failure", "Direct",
+    "Because", "However", "Although", "Though",
+  ])
+  const MAX_WORDS = 9
   const MIN_WORDS = 2
 
   // Tokenize preserving punctuation so we can rejoin verbatim later.
@@ -825,6 +841,10 @@ function extractTipHeadline(
     return first === first.toUpperCase() && first !== first.toLowerCase()
   }
 
+  // Headlines often contain quoted phrases ("Express Estates", "Case
+  // Number"). Track whether we're "inside" a quoted phrase so the
+  // headline doesn't close mid-quote on a body-starter word.
+  let openQuotes = 0
   let headlineEndIdx = 0
   for (let i = 0; i < Math.min(words.length, MAX_WORDS + 2); i++) {
     const w = words[i].text
@@ -837,12 +857,30 @@ function extractTipHeadline(
       continue
     }
 
+    // Track quote depth across the word.
+    const quoteCount = (w.match(/["“”]/g) || []).length
+    const quotedNow = openQuotes > 0 || quoteCount > 0
+
     // Stop when we hit the institution's first name AND we already have
     // a decent prefix — it's almost always the subject of the body.
+    // Also match possessive forms ("Fidelity's", "Chase's").
     if (
       instFirstWord &&
-      stripped === instFirstWord &&
-      headlineEndIdx >= 3
+      (stripped === instFirstWord ||
+        stripped === instFirstWord + "'s" ||
+        stripped === instFirstWord + "s") &&
+      headlineEndIdx >= 3 &&
+      !quotedNow
+    ) {
+      break
+    }
+
+    // Stop at a body-starter word, but only outside of quotes and only
+    // once we already have a meaningful prefix.
+    if (
+      BODY_STARTERS.has(stripped) &&
+      headlineEndIdx >= 3 &&
+      !quotedNow
     ) {
       break
     }
@@ -850,11 +888,12 @@ function extractTipHeadline(
     // Stop at the first lowercase non-stopword word.
     if (!isTitleWord(w)) break
 
+    openQuotes += quoteCount
     headlineEndIdx = i + 1
     if (headlineEndIdx >= MAX_WORDS) break
   }
 
-  // Trim trailing stopwords from the headline.
+  // Trim trailing stopwords and dangling quote openers from the headline.
   while (headlineEndIdx > 0) {
     const w = words[headlineEndIdx - 1].text
     const lower = w.replace(/[^a-zA-Z']/g, "").toLowerCase()
