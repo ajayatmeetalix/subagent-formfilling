@@ -8,8 +8,8 @@ const _geist = Geist({ subsets: ["latin"] });
 const _geistMono = Geist_Mono({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: 'v0 App',
-  description: 'Created with v0',
+  title: 'Probate Research - Find Court Filing Requirements by County',
+  description: 'Access comprehensive probate filing information for courts across the United States. Find courthouse details, filing fees, required forms, and local requirements.',
   generator: 'v0.app',
   icons: {
     icon: [
@@ -36,7 +36,7 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" className="bg-[#f8f7f5]">
       <body className={`font-sans antialiased`}>
         <Suspense fallback={<div>Loading...</div>}>
           {children}

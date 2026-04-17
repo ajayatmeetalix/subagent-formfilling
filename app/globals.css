@@ -4,20 +4,20 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
+  --background: oklch(0.975 0.005 75); /* #f8f7f5 warm neutral */
+  --foreground: oklch(0.25 0 0); /* #3d3d3d dark gray */
+  --card: oklch(1 0 0); /* white */
+  --card-foreground: oklch(0.25 0 0); /* #3d3d3d */
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.25 0 0);
+  --primary: oklch(0.55 0.12 285); /* #7c6fc4 - purple accent */
   --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.95 0.005 75); /* #f0eeeb warm light */
+  --secondary-foreground: oklch(0.25 0 0);
+  --muted: oklch(0.95 0.005 75);
+  --muted-foreground: oklch(0.45 0 0); /* #6b675f muted text */
+  --accent: oklch(0.55 0.12 285); /* purple accent */
+  --accent-foreground: oklch(1 0 0);
   --destructive: oklch(0.577 0.245 27.325);
   --destructive-foreground: oklch(0.577 0.245 27.325);
   --border: oklch(0.922 0 0);

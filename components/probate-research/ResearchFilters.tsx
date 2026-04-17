@@ -1,7 +1,8 @@
 "use client"
 
 import { useRef, useEffect, useState } from "react"
-import { Search, ChevronDown, ChevronUp, Check, ArrowLeft } from "lucide-react"
+import Link from "next/link"
+import { Search, ChevronDown, ChevronUp, Check, Scale, Home } from "lucide-react"
 import * as Select from "@radix-ui/react-select"
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
@@ -73,15 +74,23 @@ export function ResearchFilters({ jurisdictionData, searchParams, setParam, setP
 
   return (
     <div className="flex items-center gap-3 px-4 py-3 border-b border-[#e5e5e5] bg-white flex-shrink-0">
-      {/* Back to Estate Manager */}
-      <a
+      {/* Logo / Home Link */}
+      <Link
         href="/"
-        className="flex items-center gap-1.5 text-sm text-[#6b675f] hover:text-[#1a1a2e] transition-colors mr-1"
+        className="flex items-center gap-2 text-[#3d3d3d] hover:text-[#7c6fc4] transition-colors mr-1"
       >
-        <ArrowLeft size={15} />
-        <span className="whitespace-nowrap">Estate Manager</span>
-      </a>
+        <Scale size={18} className="text-[#7c6fc4]" />
+        <span className="font-semibold text-sm whitespace-nowrap hidden sm:inline">Probate Research</span>
+      </Link>
       <div className="w-px h-5 bg-[#e5e5e5]" />
+      {/* Home button for mobile */}
+      <Link
+        href="/"
+        className="flex items-center gap-1.5 text-sm text-[#6b675f] hover:text-[#7c6fc4] transition-colors sm:hidden"
+        title="All States"
+      >
+        <Home size={16} />
+      </Link>
       {/* Search */}
       <div className="relative w-80">
         <Search
