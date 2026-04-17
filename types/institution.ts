@@ -36,7 +36,7 @@ export type Institution = {
   state_considerations: string
   timelines: string
   tips_and_pitfalls: string
-  faq: InstitutionFaq[] | null
+  faq: string
   required_docs_table: unknown
   document_checklist_table: unknown
   account_types_table: unknown

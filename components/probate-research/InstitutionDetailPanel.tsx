@@ -153,25 +153,7 @@ export function InstitutionDetailPanel({ institution }: Props) {
           )}
 
           {/* FAQ */}
-          {institution.faq && institution.faq.length > 0 && (
-            <div className="border border-border rounded-lg p-4 bg-card">
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">
-                FAQs
-              </p>
-              <div className="flex flex-col divide-y divide-border">
-                {institution.faq.map((f, i) => (
-                  <div key={i} className="py-3 first:pt-0 last:pb-0">
-                    <p className="text-sm font-medium text-foreground mb-1">
-                      {f.question}
-                    </p>
-                    <p className="text-sm text-foreground/80 leading-relaxed">
-                      {f.answer}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
+          <FaqCard text={institution.faq} />
         </div>
       </ScrollArea.Viewport>
       <ScrollArea.Scrollbar
@@ -236,6 +218,66 @@ function ContactCard({ institution }: { institution: Institution }) {
       </div>
     </div>
   )
+}
+
+function FaqCard({ text }: { text: string }) {
+  const pairs = parseFaq(text)
+  if (pairs.length === 0) return null
+
+  return (
+    <div className="border border-border rounded-lg p-4 bg-card">
+      <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">
+        FAQs
+      </p>
+      <div className="flex flex-col divide-y divide-border">
+        {pairs.map((p, i) => (
+          <div key={i} className="py-3 first:pt-0 last:pb-0">
+            <p className="text-sm font-medium text-foreground mb-1">
+              {p.question}
+            </p>
+            <p className="text-sm text-foreground/80 leading-relaxed">
+              {p.answer}
+            </p>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+// Parse scraped FAQ blob into question/answer pairs.
+// Heuristic: split on "?" — everything preceding "?" (back to the last
+// sentence boundary) is the question; text until the next "?" question start
+// is the answer.
+function parseFaq(raw: string): { question: string; answer: string }[] {
+  if (!raw) return []
+  let text = raw.trim()
+  // Strip a leading "Frequently Asked Questions" heading if present
+  text = text.replace(/^frequently asked questions[:\s-]*/i, "").trim()
+  if (!text) return []
+
+  const pairs: { question: string; answer: string }[] = []
+  // Match a question: start after a sentence boundary, ends at "?"
+  const regex = /(?:^|(?<=[.!?]\s)|(?<=\n))([A-Z][^?]*\?)/g
+  const matches: { q: string; start: number; end: number }[] = []
+  let m: RegExpExecArray | null
+  while ((m = regex.exec(text)) !== null) {
+    matches.push({
+      q: m[1].trim(),
+      start: m.index,
+      end: m.index + m[1].length,
+    })
+  }
+  for (let i = 0; i < matches.length; i++) {
+    const cur = matches[i]
+    const next = matches[i + 1]
+    const answer = text
+      .slice(cur.end, next ? next.start : text.length)
+      .trim()
+    if (!answer) continue
+    pairs.push({ question: cur.q, answer })
+  }
+  return pairs
 }
 
 function ProseCard({
