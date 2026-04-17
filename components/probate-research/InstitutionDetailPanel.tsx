@@ -12,6 +12,10 @@ import {
   FileText,
   AlertTriangle,
   ListChecks,
+  Ban,
+  Lightbulb,
+  Info,
+  Eye,
 } from "lucide-react"
 import * as ScrollArea from "@radix-ui/react-scroll-area"
 import { cleanUrl, formatProse } from "@/lib/jurisdictionUtils"
@@ -145,11 +149,9 @@ export function InstitutionDetailPanel({ institution }: Props) {
 
           {/* Tips and pitfalls */}
           {institution.tips_and_pitfalls && (
-            <ProseCard
-              title="Tips & Pitfalls"
+            <TipsCard
               text={institution.tips_and_pitfalls}
-              icon={<AlertTriangle size={14} />}
-              accent
+              institutionName={institution.institution_name}
             />
           )}
 
@@ -554,6 +556,385 @@ function speedDotClass(speed: TimelineSpeed): string {
       return "bg-muted-foreground"
     case "slow":
       return "bg-muted-foreground/60"
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Tips & Pitfalls                                                           */
+/* -------------------------------------------------------------------------- */
+
+function TipsCard({
+  text,
+  institutionName,
+}: {
+  text: string
+  institutionName: string
+}) {
+  const tips = parseTips(text, institutionName)
+  if (tips.length === 0) return null
+
+  return (
+    <section className="border border-accent/40 rounded-xl px-5 py-5 bg-accent/10 shadow-[0_1px_0_0_rgba(0,0,0,0.02)]">
+      <header className="flex items-center justify-between gap-3 mb-4">
+        <div className="flex items-center gap-2 min-w-0">
+          <span
+            aria-hidden="true"
+            className="inline-block h-3.5 w-[3px] rounded-full bg-accent/70"
+          />
+          <h3 className="text-[11px] font-semibold text-muted-foreground uppercase tracking-[0.14em] flex items-center gap-1.5">
+            <AlertTriangle size={14} />
+            Tips &amp; Pitfalls
+          </h3>
+        </div>
+        <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">
+          {tips.length} {tips.length === 1 ? "item" : "items"}
+        </span>
+      </header>
+
+      <ul className="flex flex-col gap-2.5">
+        {tips.map((t, i) => {
+          const kind = classifyTip(t.headline)
+          const style = tipKindStyle(kind)
+          const Icon = style.icon
+          return (
+            <li
+              key={i}
+              className={
+                "rounded-lg border bg-background/80 px-4 py-3.5 " +
+                style.border
+              }
+            >
+              <div className="flex items-start gap-3">
+                <div
+                  className={
+                    "shrink-0 mt-0.5 inline-flex h-7 w-7 items-center justify-center rounded-md " +
+                    style.iconWrap
+                  }
+                >
+                  <Icon size={14} aria-hidden="true" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <p className="text-[14px] font-semibold text-foreground leading-snug tracking-tight">
+                      {t.headline}
+                    </p>
+                    <span
+                      className={
+                        "inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em] " +
+                        style.tag
+                      }
+                    >
+                      {style.label}
+                    </span>
+                  </div>
+                  {t.body.length > 0 && (
+                    <div className="mt-1.5 flex flex-col gap-1.5">
+                      {t.body.map((p, j) => (
+                        <p
+                          key={j}
+                          className="text-[14px] leading-6 text-foreground/80"
+                        >
+                          {p}
+                        </p>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
+  )
+}
+
+type Tip = { headline: string; body: string[] }
+type TipKind = "avoid" | "watch" | "do" | "info"
+
+/**
+ * Words that unambiguously start a tip headline when they appear at a
+ * sentence boundary (text start OR right after ". " / "! " / "? ").
+ */
+const TIP_STARTERS: readonly string[] = [
+  "Do Not",
+  "Don't",
+  "Never",
+  "Avoid",
+  "Beware",
+  "Watch for",
+  "Watch Out",
+  "Watch",
+  "Check for",
+  "Check",
+  "Verify",
+  "Confirm",
+  "Always",
+  "Ensure",
+  "Make Sure",
+  "Use the",
+  "Use Your",
+  "Use",
+  "Utilize",
+  "Request",
+  "Keep",
+  "Maintain",
+  "Remember",
+  "Consider",
+  "Understand",
+  "Locate",
+  "Get",
+  "Order",
+  "Prepare",
+  "Notify",
+  "Ask",
+  "Submit",
+  "Register",
+  "Call",
+  "Contact",
+  "Double-check",
+  "Double Check",
+]
+
+/**
+ * Parse the scraped Tips & Pitfalls blob into a list of
+ * { headline, body[] } tips.
+ *
+ * Input shape (observed across all 160 institutions):
+ *   "Tips & Pitfalls Common Pitfalls and Tips HEADLINE body body. body.
+ *    HEADLINE body body. HEADLINE body body body."
+ *
+ * Headlines are short Title-Case phrases (typically 2–7 words), commonly
+ * starting with an imperative ("Do Not X", "Use the Y", "Watch for Z") but
+ * sometimes as noun phrases ("Automatic Payments", "Federal Benefit
+ * Payments Will Be Reclaimed"). They are run together with the body
+ * without a separating period, so we cannot use simple sentence splits.
+ *
+ * Algorithm:
+ *   1. Strip the duplicated "Tips & Pitfalls" / "Common Pitfalls and
+ *      Tips" lead-in.
+ *   2. Scan the text for every position where a KNOWN tip-starter phrase
+ *      occurs at a sentence boundary. Each match is a tip start.
+ *   3. For each tip, the headline is the Title-Case prefix that follows
+ *      the tip start; it ends at the first lowercase non-stopword word.
+ *      We also cap the headline at 8 words and stop early if we hit the
+ *      institution name, since that usually signals the body has begun
+ *      (e.g. "Do Not Rely on Online Forms Alone | Brighthouse requires…").
+ *   4. Everything from the end of the headline to the start of the next
+ *      tip (or end of text) is the body, split into paragraphs.
+ */
+function parseTips(raw: string, institutionName: string): Tip[] {
+  if (!raw) return []
+  let text = raw.replace(/\s+/g, " ").trim()
+  text = text.replace(/^tips\s*(?:&|and)\s*pitfalls\s*[:\-]?\s*/i, "").trim()
+  text = text.replace(/^common pitfalls\s*(?:&|and)\s*tips\s*[:\-]?\s*/i, "").trim()
+  text = text.replace(/^common tips\s*(?:&|and)\s*pitfalls\s*[:\-]?\s*/i, "").trim()
+  if (!text) return []
+
+  const starts = findTipStarts(text)
+  if (starts.length === 0) {
+    // Fallback: treat each sentence as its own body-only tip so we still
+    // render something legible rather than a wall of prose.
+    const paras = formatProse(text)
+    return paras.length > 0
+      ? paras.map((p) => ({ headline: p, body: [] }))
+      : []
+  }
+
+  const tips: Tip[] = []
+  const instFirstWord = institutionName.split(/\s+/)[0] ?? ""
+
+  for (let i = 0; i < starts.length; i++) {
+    const start = starts[i]
+    const end = i + 1 < starts.length ? starts[i + 1] : text.length
+    const span = text.slice(start, end).trim()
+    if (!span) continue
+
+    const { headline, rest } = extractTipHeadline(span, instFirstWord)
+    if (!headline) continue
+    const body = formatProse(rest)
+    tips.push({ headline, body })
+  }
+
+  return tips
+}
+
+/**
+ * Locate every position in `text` where a tip starts. A tip start is a
+ * KNOWN starter phrase (case-sensitive, Title-Case) that appears either
+ * at the very beginning of the text or right after ". " / "! " / "? ".
+ * Returns an ascending list of start positions.
+ */
+function findTipStarts(text: string): number[] {
+  const positions = new Set<number>()
+
+  for (const starter of TIP_STARTERS) {
+    let idx = 0
+    while ((idx = text.indexOf(starter, idx)) !== -1) {
+      const atStart = idx === 0
+      const prev2 = idx >= 2 ? text.slice(idx - 2, idx) : ""
+      const atBoundary =
+        atStart || prev2 === ". " || prev2 === "! " || prev2 === "? "
+      // Require a letter/quote after the starter so we don't match "Use"
+      // as a prefix of "Used".
+      const afterCh = text[idx + starter.length] ?? ""
+      const wordBoundary = afterCh === "" || /[\s"'(]/.test(afterCh)
+      if (atBoundary && wordBoundary) positions.add(idx)
+      idx += starter.length
+    }
+  }
+
+  return Array.from(positions).sort((a, b) => a - b)
+}
+
+/**
+ * Split a tip span into { headline, rest } by walking the Title-Case
+ * prefix. Lowercase stopwords ("of", "the", "to", "in", ...) are allowed
+ * inside the prefix. The prefix ends at the first lowercase non-stopword
+ * word, at 8 words, or when we encounter the institution's first name
+ * token (which heuristically signals the body has begun, e.g.
+ * "Do Not Rely on Online Forms Alone | Brighthouse requires you to…").
+ */
+function extractTipHeadline(
+  span: string,
+  instFirstWord: string
+): { headline: string; rest: string } {
+  const STOPWORDS = new Set([
+    "a", "an", "the", "and", "or", "nor", "but", "so", "yet",
+    "of", "to", "in", "on", "at", "by", "for", "from", "with",
+    "as", "into", "per", "vs", "via",
+  ])
+  const MAX_WORDS = 8
+  const MIN_WORDS = 2
+
+  // Tokenize preserving punctuation so we can rejoin verbatim later.
+  const tokens = span.split(/(\s+)/) // alternating words / whitespace
+  const words: { text: string; start: number; end: number }[] = []
+  let cursor = 0
+  for (const tok of tokens) {
+    if (tok.trim().length > 0) {
+      words.push({ text: tok, start: cursor, end: cursor + tok.length })
+    }
+    cursor += tok.length
+  }
+
+  const isTitleWord = (w: string) => {
+    const stripped = w.replace(/^["'(]+|[.,;:!?")]+$/g, "")
+    if (stripped.length === 0) return true
+    const first = stripped[0]
+    return first === first.toUpperCase() && first !== first.toLowerCase()
+  }
+
+  let headlineEndIdx = 0
+  for (let i = 0; i < Math.min(words.length, MAX_WORDS + 2); i++) {
+    const w = words[i].text
+    const stripped = w.replace(/[^a-zA-Z']/g, "")
+    const lower = stripped.toLowerCase()
+
+    // Keep stopwords inside the headline without counting against caps.
+    if (STOPWORDS.has(lower)) {
+      headlineEndIdx = i + 1
+      continue
+    }
+
+    // Stop when we hit the institution's first name AND we already have
+    // a decent prefix — it's almost always the subject of the body.
+    if (
+      instFirstWord &&
+      stripped === instFirstWord &&
+      headlineEndIdx >= 3
+    ) {
+      break
+    }
+
+    // Stop at the first lowercase non-stopword word.
+    if (!isTitleWord(w)) break
+
+    headlineEndIdx = i + 1
+    if (headlineEndIdx >= MAX_WORDS) break
+  }
+
+  // Trim trailing stopwords from the headline.
+  while (headlineEndIdx > 0) {
+    const w = words[headlineEndIdx - 1].text
+    const lower = w.replace(/[^a-zA-Z']/g, "").toLowerCase()
+    if (STOPWORDS.has(lower)) headlineEndIdx--
+    else break
+  }
+
+  if (headlineEndIdx < MIN_WORDS) {
+    return { headline: "", rest: span }
+  }
+
+  const headlineEndChar = words[headlineEndIdx - 1].end
+  const headline = span
+    .slice(0, headlineEndChar)
+    .trim()
+    .replace(/[.,;:]+$/, "")
+  const rest = span.slice(headlineEndChar).trim()
+
+  return { headline, rest }
+}
+
+/**
+ * Classify a tip's tone from its headline so we can pick an appropriate
+ * icon and accent. "avoid" → strong red-leaning callout for pitfalls,
+ * "watch" → amber-leaning caution, "do" → primary action tip,
+ * "info" → neutral informational guidance.
+ */
+function classifyTip(headline: string): TipKind {
+  const h = headline.toLowerCase()
+  if (/^do not |^don['']t |^never |^avoid /.test(h)) return "avoid"
+  if (/^watch|^beware|trap\b|critical\b/.test(h)) return "watch"
+  if (
+    /^use |^utilize |^request |^order |^keep |^maintain |^always |^get |^locate |^prepare |^call |^contact |^notify |^submit |^register |^double/.test(
+      h
+    )
+  )
+    return "do"
+  return "info"
+}
+
+function tipKindStyle(kind: TipKind): {
+  icon: typeof AlertTriangle
+  label: string
+  border: string
+  iconWrap: string
+  tag: string
+} {
+  switch (kind) {
+    case "avoid":
+      return {
+        icon: Ban,
+        label: "Avoid",
+        border: "border-destructive/30",
+        iconWrap: "bg-destructive/15 text-destructive",
+        tag: "bg-destructive/15 text-destructive",
+      }
+    case "watch":
+      return {
+        icon: Eye,
+        label: "Watch",
+        border: "border-border/70",
+        iconWrap: "bg-muted text-foreground/80",
+        tag: "bg-muted text-foreground/80",
+      }
+    case "do":
+      return {
+        icon: Lightbulb,
+        label: "Tip",
+        border: "border-border/70",
+        iconWrap: "bg-accent/30 text-foreground",
+        tag: "bg-accent/40 text-foreground",
+      }
+    case "info":
+      return {
+        icon: Info,
+        label: "Know",
+        border: "border-border/70",
+        iconWrap: "bg-muted text-foreground/80",
+        tag: "bg-muted text-foreground/80",
+      }
   }
 }
 
