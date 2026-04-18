@@ -8,8 +8,8 @@ const _geist = Geist({ subsets: ["latin"] });
 const _geistMono = Geist_Mono({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: 'Alix Research Nexus - Institutional & Jurisdictional Probate Intelligence',
-  description: 'Alix Research Nexus is the institutional research platform for probate professionals. Search probate courts and the banks, brokerages, insurers, and loan servicers holding your decedent\'s assets — filter by state, county, or institution.',
+  title: 'SAUL-Manac - Institutional & Jurisdictional Probate Intelligence',
+  description: 'SAUL-Manac is the institutional research platform for probate professionals. Search probate courts and the banks, brokerages, insurers, and loan servicers holding your decedent\'s assets — filter by jurisdiction, county, or institution.',
   generator: 'v0.app',
   icons: {
     icon: [

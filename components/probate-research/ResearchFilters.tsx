@@ -133,6 +133,21 @@ export function ResearchFilters({
     slugToDisplayName(a.slug).localeCompare(slugToDisplayName(b.slug))
   )
 
+  // Jurisdiction coverage badge. The Jurisdictions tab navigates a
+  // two-level index (state → county), but the number that actually
+  // signals product coverage is the total county count — 3,100 across
+  // the current dataset. We floor to the nearest 500 and append "+" so
+  // the indicator stays honest as the dataset grows without bumping
+  // marketing numbers on every county addition.
+  const totalCountyCount = jurisdictionData.reduce(
+    (acc, s) => acc + (s.countyCount ?? 0),
+    0
+  )
+  const jurisdictionBadge: string =
+    totalCountyCount < 1000
+      ? String(totalCountyCount)
+      : `${(Math.floor(totalCountyCount / 500) * 500).toLocaleString()}+`
+
   const categories = listCategories(institutions)
 
   const hasActiveFilters = Boolean(
@@ -181,7 +196,7 @@ export function ResearchFilters({
             <Sparkles size={14} />
           </div>
           <span className="font-semibold text-sm whitespace-nowrap hidden sm:inline">
-            Alix Research Nexus
+            SAUL-Manac
           </span>
         </Link>
         <div className="w-px h-5 bg-border hidden sm:block" />
@@ -193,7 +208,7 @@ export function ResearchFilters({
             onChange={handleSearchChange}
             onSelectSuggestion={handleSelectSuggestion}
             onClear={() => setParam("q", "")}
-            placeholder="Search states, counties, or institutions…"
+            placeholder="Search jurisdictions, counties, or institutions…"
             size="sm"
           />
         </div>
@@ -226,8 +241,8 @@ export function ResearchFilters({
             active={tab === "jurisdictions"}
             onClick={() => setTab("jurisdictions")}
             icon={<MapPin size={14} />}
-            label="States"
-            count={jurisdictionData.length}
+            label="Jurisdictions"
+            count={jurisdictionBadge}
           />
           <TabButton
             active={tab === "institutions"}
@@ -259,7 +274,7 @@ export function ResearchFilters({
                 )}
               >
                 <MapPin size={14} className="text-muted-foreground" />
-                <Select.Value placeholder="All States" />
+                <Select.Value placeholder="All Jurisdictions" />
                 <Select.Icon className="ml-auto">
                   <ChevronDown
                     size={14}
@@ -277,7 +292,7 @@ export function ResearchFilters({
                     <ChevronUp size={14} />
                   </Select.ScrollUpButton>
                   <Select.Viewport className="max-h-64 overflow-y-auto">
-                    <SelectItem value={ALL_SENTINEL}>All States</SelectItem>
+                    <SelectItem value={ALL_SENTINEL}>All Jurisdictions</SelectItem>
                     {sortedStates.map((state) => (
                       <SelectItem key={state.slug} value={state.slug}>
                         {slugToDisplayName(state.slug)}
@@ -401,8 +416,11 @@ function TabButton({
   onClick: () => void
   icon: React.ReactNode
   label: string
-  count: number
-}) {
+  // Accepts a plain count (e.g. 160) or a pre-formatted coverage badge
+  // (e.g. "3,000+") so the Jurisdictions tab can advertise county-level
+  // depth without churning the number on every county addition.
+  count: number | string
+  }) {
   return (
     <button
       type="button"

@@ -152,7 +152,7 @@ export default function ResearchNexusLanding() {
             <div className="w-8 h-8 rounded-md bg-accent text-accent-foreground flex items-center justify-center">
               <Sparkles size={16} />
             </div>
-            <span className="text-lg font-semibold">Alix Research Nexus</span>
+            <span className="text-lg font-semibold">SAUL-Manac</span>
           </div>
           <Link
             href="/probate-research"
@@ -353,7 +353,7 @@ export default function ResearchNexusLanding() {
       {/* Footer */}
       <footer className="bg-primary text-primary-foreground/70 py-8">
         <div className="max-w-7xl mx-auto px-6 text-center text-sm">
-          <p className="text-primary-foreground">Alix Research Nexus</p>
+          <p className="text-primary-foreground">SAUL-Manac</p>
           <p className="mt-1">
             Institutional and jurisdictional data sourced from official court
             records and institutional estate services.

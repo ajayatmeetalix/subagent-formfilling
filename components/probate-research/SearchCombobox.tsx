@@ -53,7 +53,7 @@ export function SearchCombobox({
   onChange,
   onSelectSuggestion,
   onClear,
-  placeholder = "Search states, counties, or institutions…",
+  placeholder = "Search jurisdictions, counties, or institutions…",
   autoFocus = false,
   className,
   inputClassName,
@@ -270,7 +270,7 @@ export function SearchCombobox({
             <div className="py-2">
               {groups.states.length > 0 && (
                 <SuggestionGroup
-                  title="States"
+                  title="Jurisdictions"
                   icon={<MapPin size={12} />}
                 >
                   {groups.states.map((s) => {
