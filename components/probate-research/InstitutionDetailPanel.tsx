@@ -16,8 +16,9 @@ import {
   Lightbulb,
   Info,
   Eye,
-  Map,
+  Map as MapIcon,
   Scale,
+  CheckCircle2,
 } from "lucide-react"
 import * as ScrollArea from "@radix-ui/react-scroll-area"
 import { cleanUrl, formatProse } from "@/lib/jurisdictionUtils"
@@ -102,11 +103,12 @@ export function InstitutionDetailPanel({ institution }: Props) {
           )}
 
           {/* Required documents */}
-          {institution.required_documents && (
-            <ProseCard
-              title="Required Documents"
+          {(institution.required_documents ||
+            institution.document_checklist_table) && (
+            <RequiredDocumentsCard
               text={institution.required_documents}
-              icon={<FileText size={14} />}
+              checklistTable={institution.document_checklist_table}
+              institutionName={institution.institution_name}
             />
           )}
 
@@ -628,7 +630,7 @@ function StateConsiderationsCard({
 
       {parsed.cta && (
         <div className="mt-4 flex items-start gap-2.5 rounded-lg border border-border/70 bg-muted/40 px-3.5 py-3">
-          <Map
+          <MapIcon
             size={14}
             className="text-muted-foreground shrink-0 mt-0.5"
             aria-hidden="true"
@@ -656,7 +658,7 @@ function StateTable({
   return (
     <div className="rounded-lg border border-border/70 bg-background/60 overflow-hidden">
       <div className="px-4 py-2.5 border-b border-border/70 bg-muted/40 flex items-center gap-2">
-        <Map
+        <MapIcon
           size={13}
           className="text-muted-foreground shrink-0"
           aria-hidden="true"
@@ -1323,6 +1325,267 @@ function tipKindStyle(kind: TipKind): {
         tag: "bg-muted text-foreground/80",
       }
   }
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Required Documents                                                        */
+/* -------------------------------------------------------------------------- */
+
+function RequiredDocumentsCard({
+  text,
+  checklistTable,
+  institutionName,
+}: {
+  text: string
+  checklistTable: string
+  institutionName: string
+}) {
+  const intro = parseDocsIntro(text, institutionName)
+  const groups = parseDocsChecklist(checklistTable)
+  const totalDocs = groups.reduce((acc, g) => acc + g.rows.length, 0)
+
+  if (!intro && groups.length === 0) return null
+
+  return (
+    <section className="border border-border rounded-xl px-5 py-5 bg-card shadow-[0_1px_0_0_rgba(0,0,0,0.02)]">
+      <header className="flex items-center justify-between gap-3 mb-4">
+        <div className="flex items-center gap-2 min-w-0">
+          <span
+            aria-hidden="true"
+            className="inline-block h-3.5 w-[3px] rounded-full bg-muted-foreground/40"
+          />
+          <h3 className="text-[11px] font-semibold text-muted-foreground uppercase tracking-[0.14em] flex items-center gap-1.5">
+            <FileText size={14} />
+            Required Documents
+          </h3>
+        </div>
+        {totalDocs > 0 && (
+          <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">
+            {totalDocs} {totalDocs === 1 ? "document" : "documents"}
+          </span>
+        )}
+      </header>
+
+      {intro && (
+        <p className="text-[14px] leading-6 text-foreground/85 mb-4">
+          {intro}
+        </p>
+      )}
+
+      {groups.length > 0 && (
+        <div className="flex flex-col gap-3">
+          {groups.map((g, i) => {
+            const always = isAlwaysScenario(g.scenario)
+            return (
+              <div
+                key={i}
+                className={
+                  "rounded-lg border px-4 py-4 " +
+                  (always
+                    ? "border-accent/40 bg-accent/10"
+                    : "border-border/70 bg-background/60")
+                }
+              >
+                <div className="flex items-center gap-2 mb-3">
+                  {always ? (
+                    <CheckCircle2
+                      size={14}
+                      className="text-accent-foreground shrink-0"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <span
+                      aria-hidden="true"
+                      className="inline-block h-1.5 w-1.5 rounded-full bg-muted-foreground/60 shrink-0"
+                    />
+                  )}
+                  <h4 className="text-[11px] font-semibold uppercase tracking-[0.1em] text-foreground/80">
+                    {normalizeScenario(g.scenario)}
+                  </h4>
+                  <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums ml-auto">
+                    {g.rows.length}
+                  </span>
+                </div>
+                <ul className="flex flex-col divide-y divide-border/60">
+                  {g.rows.map((r, j) => (
+                    <li
+                      key={j}
+                      className="py-2.5 first:pt-0 last:pb-0 flex items-start gap-3"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="shrink-0 mt-1.5 inline-block h-1 w-1 rounded-full bg-foreground/50"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[14px] font-semibold text-foreground leading-snug tracking-tight">
+                          {r.document}
+                        </p>
+                        {r.howTo && (
+                          <p className="mt-1 text-[13px] leading-6 text-foreground/75">
+                            {r.howTo}
+                          </p>
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )
+          })}
+        </div>
+      )}
+    </section>
+  )
+}
+
+type DocRow = { document: string; howTo: string }
+type DocGroup = { scenario: string; rows: DocRow[] }
+
+/**
+ * Parse a short intro paragraph out of the raw `required_documents`
+ * prose. The scrape starts with a duplicated "Required Documents"
+ * heading + a "Documents {Brand} Requires" sub-heading, followed by one
+ * or two sentences of context, then dives straight into the
+ * unstructured table content ("Always Required Document Details ...").
+ * We:
+ *   1. Strip the duplicated headings.
+ *   2. Cut the text off at the first structural marker (Always
+ *      Required, Document Details, If There Is a/No Will, scenario
+ *      names, etc.).
+ *   3. Clean trailing punctuation artifacts.
+ */
+function parseDocsIntro(raw: string, institutionName: string): string {
+  if (!raw) return ""
+  let t = raw.replace(/\s+/g, " ").trim()
+
+  // 1. Strip duplicated headings.
+  t = t.replace(/^required documents\s*[:\-]?\s*/i, "").trim()
+  // "Documents {Brand} Requires" — brand varies, so non-greedy up to
+  // " Requires".
+  t = t.replace(/^documents\s+[^.:]*?\brequires\b\s*/i, "").trim()
+  // Some scrapes also repeat the bare institution name at the front.
+  if (institutionName) {
+    const esc = institutionName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+    t = t.replace(new RegExp("^" + esc + "\\s+requires?\\s+", "i"), "").trim()
+  }
+
+  // 2. Cut at the first structural marker.
+  const markers: RegExp[] = [
+    /\balways required\b/i,
+    /\bdocument\s+details\b/i,
+    /\bdocument\s+when required\b/i,
+    /\bif there is (?:a|no) will\b/i,
+    /\bbeneficiary\s*\/\s*pod\b/i,
+    /\bretirement accounts\b/i,
+    /\btrust accounts\b/i,
+  ]
+  let cut = t.length
+  for (const re of markers) {
+    const m = t.search(re)
+    if (m !== -1 && m < cut) cut = m
+  }
+  t = t.slice(0, cut).trim()
+
+  // 3. Clean trailing artifacts.
+  t = t.replace(/[\s,;:\-]+$/, "").trim()
+  if (t && !/[.!?]$/.test(t)) t += "."
+  return t
+}
+
+/**
+ * Parse the pipe-delimited `document_checklist_table` into scenario
+ * groups. The table uses the shape:
+ *
+ *   "Document | When Required | How to Obtain
+ *    || Certified Death Certificate | Always | County vital records...
+ *    || Letters Testamentary | Probate estates (with a will) | ..."
+ *
+ * Rows are grouped by the "When Required" value, preserving first-seen
+ * order, except that "Always" (or variants) is always sorted to the top
+ * so the universally-required documents are seen first.
+ */
+function parseDocsChecklist(raw: string): DocGroup[] {
+  if (!raw || typeof raw !== "string") return []
+  const segs = raw
+    .split("||")
+    .map((s) => s.trim())
+    .filter(Boolean)
+  if (segs.length < 2) return []
+
+  const split = (s: string): string[] =>
+    s.split("|").map((c) => c.trim().replace(/^["'\s]+|["'\s]+$/g, ""))
+
+  const headers = split(segs[0]).map((h) => h.toLowerCase())
+  const docIdx = headers.findIndex((h) => h.startsWith("document"))
+  const whenIdx = headers.findIndex(
+    (h) => h.includes("when") || h.includes("required") || h.includes("scenario")
+  )
+  const howIdx = headers.findIndex(
+    (h) => h.includes("how") || h.includes("obtain") || h.includes("source")
+  )
+
+  // If the shape doesn't look like a 3-column checklist, bail.
+  if (docIdx === -1 || whenIdx === -1) return []
+
+  const groupMap = new Map<string, DocRow[]>()
+  const order: string[] = []
+
+  for (let i = 1; i < segs.length; i++) {
+    const cells = split(segs[i])
+    if (cells.every((c) => !c)) continue
+    // Skip rows that are actually repeated header rows.
+    if (cells[docIdx]?.toLowerCase() === "document") continue
+
+    const document = cells[docIdx] ?? ""
+    const when = cells[whenIdx] ?? ""
+    const howTo = howIdx !== -1 ? cells[howIdx] ?? "" : ""
+    if (!document || !when) continue
+
+    if (!groupMap.has(when)) {
+      groupMap.set(when, [])
+      order.push(when)
+    }
+    groupMap.get(when)!.push({ document, howTo })
+  }
+
+  const groups: DocGroup[] = order.map((s) => ({
+    scenario: s,
+    rows: groupMap.get(s) ?? [],
+  }))
+
+  // Float "Always" (and variants) to the top — universal requirements
+  // should be the first thing users see.
+  groups.sort((a, b) => {
+    const aAlways = isAlwaysScenario(a.scenario) ? 0 : 1
+    const bAlways = isAlwaysScenario(b.scenario) ? 0 : 1
+    return aAlways - bAlways
+  })
+
+  return groups
+}
+
+function isAlwaysScenario(scenario: string): boolean {
+  const s = scenario.toLowerCase().trim()
+  return (
+    s === "always" ||
+    s === "always required" ||
+    s === "all cases" ||
+    s === "every case" ||
+    s === "required for all" ||
+    s.startsWith("always ")
+  )
+}
+
+/**
+ * Tidy scenario labels for display. The raw values are human-readable
+ * phrases but occasionally have stray whitespace or trailing
+ * punctuation; we also title-case the bare "always" label for visual
+ * weight in the eyebrow row.
+ */
+function normalizeScenario(scenario: string): string {
+  const s = scenario.trim().replace(/\s+/g, " ").replace(/[.,;:]+$/, "")
+  if (s.toLowerCase() === "always") return "Always Required"
+  return s
 }
 
 function AccountTypesCard({ text }: { text: string }) {
