@@ -226,7 +226,7 @@ export function ResearchFilters({
             active={tab === "jurisdictions"}
             onClick={() => setTab("jurisdictions")}
             icon={<MapPin size={14} />}
-            label="Jurisdictions"
+            label="States"
             count={jurisdictionData.length}
           />
           <TabButton
