@@ -90,7 +90,10 @@ export function InstitutionDetailPanel({ institution }: Props) {
 
           {/* Overview */}
           {institution.overview && (
-            <ProseCard title="Overview" text={institution.overview} />
+            <OverviewCard
+              text={institution.overview}
+              institutionName={institution.institution_name}
+            />
           )}
 
           {/* Notification process */}
@@ -2139,6 +2142,187 @@ function extractTimeline(body: string): { timeline: string; rest: string } {
     .replace(/\s+/g, " ")
     .trim()
   return { timeline, rest }
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Overview                                                                  */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Parse the scraped `overview` blob into display-ready pieces.
+ *
+ * Observed shape across all 160 institutions:
+ *   "Overview {Company} is ... managing over $8 trillion in client assets
+ *    and serving over 34 million active brokerage accounts. When an
+ *    account holder passes away, ... This guide covers ... This guide
+ *    provides informational guidance only. It is not legal advice, and
+ *    SwiftProbate is not a law firm. Laws and institutional procedures
+ *    change — verify current requirements ..."
+ *
+ * We:
+ *   1. Strip the duplicated "Overview " heading prefix.
+ *   2. Abandon the 3-sentence legal disclaimer tail entirely — it's
+ *      boilerplate identical across every row and adds noise.
+ *   3. Lift any magnitude-bearing claims ("$8 trillion in client
+ *      assets", "34 million active brokerage accounts", "5 million
+ *      customers") from the remaining text into compact stat chips so
+ *      the lead sentence doesn't read as a wall of numbers.
+ */
+function parseOverview(
+  raw: string,
+  institutionName: string
+): { stats: { value: string; label: string }[]; paragraphs: string[] } {
+  const empty = { stats: [] as { value: string; label: string }[], paragraphs: [] as string[] }
+  if (!raw) return empty
+
+  // 1. Strip the "Overview " heading prefix.
+  let t = stripLeadingHeadings(raw, "Overview")
+
+  // 2. Drop the legal disclaimer block. The scrape always uses this
+  //    exact opening sentence; once we find it, everything that
+  //    follows is boilerplate and should be abandoned.
+  const discIdx = t.search(
+    /\bThis guide provides informational guidance only\b/i
+  )
+  if (discIdx !== -1) {
+    t = t.slice(0, discIdx).trim()
+    // Clean a dangling punctuation artifact from the cut.
+    t = t.replace(/[\s.,;:—–-]+$/, "").trim()
+    if (t && !/[.!?]$/.test(t)) t += "."
+  }
+
+  // 3. Lift stat-worthy numeric claims from the text. We look for
+  //    "<amount> <scale> <label>" fragments where:
+  //      amount = "$8", "$1.2", "34", "5"
+  //      scale  = "trillion", "billion", "million"
+  //      label  = 2–6 lowercase words following the scale
+  //    We cap at three chips and strip the extracted fragments from
+  //    the narrative to avoid reading the same numbers twice.
+  const stats: { value: string; label: string }[] = []
+  const statRe =
+    /(?:over\s+|more than\s+|approximately\s+|nearly\s+|about\s+)?(\$?\d+(?:\.\d+)?)\s+(trillion|billion|million)\s+((?:[a-z][a-z'-]*)(?:\s+[a-z][a-z'-]*){0,5})/gi
+  const STOP_WORDS = new Set([
+    "in", "and", "with", "to", "for", "of", "as", "the", "a", "an",
+    "serving", "managing", "across", "nationwide",
+  ])
+
+  // Collect matches, then strip them from the working text.
+  const toStrip: { start: number; end: number }[] = []
+  let m: RegExpExecArray | null
+  while ((m = statRe.exec(t)) !== null && stats.length < 3) {
+    const amount = m[1]
+    const scale = m[2].toLowerCase()
+    // Trim the label to words until we hit a stop-word or punctuation.
+    const labelWords = m[3].split(/\s+/)
+    const keptWords: string[] = []
+    for (const w of labelWords) {
+      const bare = w.replace(/[^a-zA-Z'-]/g, "")
+      if (!bare) break
+      // Skip leading stop-words so labels don't start with "in",
+      // "of", "for", etc. Once we have at least one real word, a
+      // stop-word terminates the label.
+      if (STOP_WORDS.has(bare.toLowerCase())) {
+        if (keptWords.length === 0) continue
+        break
+      }
+      keptWords.push(bare)
+      if (keptWords.length >= 4) break
+    }
+    if (keptWords.length === 0) continue
+    // Deduplicate on label (e.g. "million customers" appearing twice).
+    const labelText = keptWords.join(" ").toLowerCase()
+    if (stats.some((s) => s.label.toLowerCase() === labelText)) continue
+
+    stats.push({
+      value: `${amount} ${scale}`,
+      label: keptWords.join(" "),
+    })
+
+    // Record the full match span so we can scrub it from the prose.
+    toStrip.push({ start: m.index, end: m.index + m[0].length })
+  }
+
+  // Strip the lifted fragments + surrounding connector words. We walk
+  // from the end backward so indices stay valid.
+  toStrip.sort((a, b) => b.start - a.start)
+  for (const span of toStrip) {
+    // Expand the left edge to swallow a preceding connector like
+    // ", managing", " and serving", " with", etc.
+    let start = span.start
+    const before = t.slice(0, start)
+    const connectorMatch = before.match(
+      /(?:,\s+(?:managing|serving|holding|overseeing)|(?:\s+and\s+(?:serving|managing|holding)))\s*$/i
+    )
+    if (connectorMatch) {
+      start -= connectorMatch[0].length
+    }
+    t = t.slice(0, start) + t.slice(span.end)
+  }
+
+  // Clean up double spaces / dangling connectors introduced by the cuts.
+  t = t
+    .replace(/\s{2,}/g, " ")
+    .replace(/\s+,/g, ",")
+    .replace(/,\s*\./g, ".")
+    .replace(/,\s*and\s+\./g, ".")
+    .trim()
+
+  const paragraphs = formatProse(t)
+  return { stats, paragraphs }
+}
+
+function OverviewCard({
+  text,
+  institutionName,
+}: {
+  text: string
+  institutionName: string
+}) {
+  const { stats, paragraphs } = parseOverview(text, institutionName)
+  if (paragraphs.length === 0 && stats.length === 0) return null
+
+  return (
+    <section className="border border-border rounded-xl px-5 py-5 bg-card shadow-[0_1px_0_0_rgba(0,0,0,0.02)]">
+      <header className="flex items-center gap-2 mb-4">
+        <span
+          aria-hidden="true"
+          className="inline-block h-3.5 w-[3px] rounded-full bg-muted-foreground/40"
+        />
+        <h3 className="text-[11px] font-semibold text-muted-foreground uppercase tracking-[0.14em]">
+          Overview
+        </h3>
+      </header>
+
+      {stats.length > 0 && (
+        <dl
+          className={
+            "mb-4 grid gap-3 " +
+            (stats.length === 1
+              ? "grid-cols-1"
+              : stats.length === 2
+                ? "grid-cols-2"
+                : "grid-cols-2 sm:grid-cols-3")
+          }
+        >
+          {stats.map((s, i) => (
+            <div
+              key={i}
+              className="rounded-lg border border-border/70 bg-background/60 px-3.5 py-3"
+            >
+              <dt className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground leading-tight">
+                {s.label}
+              </dt>
+              <dd className="mt-1 text-[17px] font-semibold text-foreground tabular-nums leading-tight tracking-tight">
+                {s.value}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+
+      {paragraphs.length > 0 && <Prose paragraphs={paragraphs} />}
+    </section>
+  )
 }
 
 function ProseCard({
