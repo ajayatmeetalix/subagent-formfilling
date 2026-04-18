@@ -16,7 +16,7 @@ import {
   Lightbulb,
   Info,
   Eye,
-  Map,
+  Map as MapIcon,
   Scale,
   CheckCircle2,
 } from "lucide-react"
@@ -630,7 +630,7 @@ function StateConsiderationsCard({
 
       {parsed.cta && (
         <div className="mt-4 flex items-start gap-2.5 rounded-lg border border-border/70 bg-muted/40 px-3.5 py-3">
-          <Map
+          <MapIcon
             size={14}
             className="text-muted-foreground shrink-0 mt-0.5"
             aria-hidden="true"
@@ -658,7 +658,7 @@ function StateTable({
   return (
     <div className="rounded-lg border border-border/70 bg-background/60 overflow-hidden">
       <div className="px-4 py-2.5 border-b border-border/70 bg-muted/40 flex items-center gap-2">
-        <Map
+        <MapIcon
           size={13}
           className="text-muted-foreground shrink-0"
           aria-hidden="true"
