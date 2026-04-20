@@ -1,8 +1,8 @@
 "use client"
 
-import { MapPin, CalendarDays, ExternalLink } from "lucide-react"
+import { MapPin, CalendarDays } from "lucide-react"
 import * as ScrollArea from "@radix-ui/react-scroll-area"
-import { slugToDisplayName, stateSlugToAbbr, cleanUrl } from "@/lib/jurisdictionUtils"
+import { slugToDisplayName, stateSlugToAbbr } from "@/lib/jurisdictionUtils"
 import { QuickReferenceCard } from "./cards/QuickReferenceCard"
 import { OverviewCard } from "./cards/OverviewCard"
 import { FeesCard } from "./cards/FeesCard"
@@ -13,7 +13,6 @@ import { FormsCard } from "./cards/FormsCard"
 import { FAQsCard } from "./cards/FAQsCard"
 import { LocalRequirementsCard } from "./cards/LocalRequirementsCard"
 import { ResourcesCard } from "./cards/ResourcesCard"
-import { EfilingChip } from "./cards/EfilingChip"
 import type { JurisdictionState, JurisdictionCounty } from "@/types/jurisdiction"
 
 type Props = {
@@ -33,9 +32,6 @@ export function CountyDetailPanel({ selectedState, selectedCounty }: Props) {
   }
 
   const abbr = stateSlugToAbbr(selectedState.slug)
-  const efilingPortalUrl = cleanUrl(selectedCounty.efilingPortal)
-  const hasEfilingInfo =
-    selectedCounty.efilingRequired !== null || !!selectedCounty.efilingPortal
   const hasFees = (selectedCounty.fees?.length ?? 0) > 0
   const hasTimelines = (selectedCounty.estimatedTimelines?.length ?? 0) > 0
 
@@ -59,24 +55,6 @@ export function CountyDetailPanel({ selectedState, selectedCounty }: Props) {
                 <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                   <CalendarDays size={12} />
                   <span>Updated {selectedCounty.lastUpdated}</span>
-                </div>
-              )}
-              {hasEfilingInfo && (
-                <div className="flex items-center flex-wrap justify-end gap-2">
-                  <EfilingChip
-                    efilingRequired={selectedCounty.efilingRequired}
-                    variant="full"
-                  />
-                  {selectedCounty.efilingRequired === true && efilingPortalUrl && (
-                    <a
-                      href={efilingPortalUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-xs text-primary hover:underline inline-flex items-center gap-1"
-                    >
-                      E-Filing Portal <ExternalLink size={11} />
-                    </a>
-                  )}
                 </div>
               )}
             </div>

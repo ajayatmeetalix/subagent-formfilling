@@ -223,7 +223,7 @@ export function camelToTitleCase(str: string): string {
  *
  * Logic:
  * 1. If stateSlug is set: only include that state
- * 2. For each state, filter its counties by query and/or efilingFilter
+ * 2. For each state, filter its counties by query
  * 3. Exclude states where all counties were filtered out (unless stateSlug is set)
  * 4. Return filtered states with their filtered county arrays
  */
@@ -231,7 +231,7 @@ export function filterJurisdictions(
   data: JurisdictionState[],
   options: JurisdictionFilterOptions
 ): JurisdictionState[] {
-  const { query, stateSlug, efilingFilter } = options
+  const { query, stateSlug } = options
   const lowerQuery = query.toLowerCase().trim()
 
   const states = stateSlug ? data.filter((s) => s.slug === stateSlug) : data
@@ -246,12 +246,6 @@ export function filterJurisdictions(
           countyDisplayName.includes(lowerQuery) ||
           stateDisplayName.includes(lowerQuery)
         if (!matchesQuery) return false
-      }
-
-      if (efilingFilter) {
-        if (efilingFilter === "required" && county.efilingRequired !== true) return false
-        if (efilingFilter === "not-required" && county.efilingRequired !== false) return false
-        if (efilingFilter === "unknown" && county.efilingRequired !== null) return false
       }
 
       return true
