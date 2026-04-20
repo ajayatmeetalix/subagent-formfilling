@@ -2,6 +2,8 @@ import type { Metadata } from 'next'
 import { Geist, Geist_Mono } from 'next/font/google'
 import { Analytics } from '@vercel/analytics/next'
 import { Suspense } from 'react'
+import { Toaster } from 'sonner'
+import { FeedbackProvider } from '@/components/feedback/FeedbackProvider'
 import './globals.css'
 
 const _geist = Geist({ subsets: ["latin"] });
@@ -38,9 +40,12 @@ export default function RootLayout({
   return (
     <html lang="en" className="bg-background">
       <body className={`font-sans antialiased`}>
-        <Suspense fallback={<div>Loading...</div>}>
-          {children}
-        </Suspense>
+        <FeedbackProvider>
+          <Suspense fallback={<div>Loading...</div>}>
+            {children}
+          </Suspense>
+          <Toaster position="bottom-right" richColors closeButton />
+        </FeedbackProvider>
         <Analytics />
       </body>
     </html>

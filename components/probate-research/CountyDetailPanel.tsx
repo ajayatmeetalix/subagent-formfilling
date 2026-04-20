@@ -13,6 +13,8 @@ import { FormsCard } from "./cards/FormsCard"
 import { FAQsCard } from "./cards/FAQsCard"
 import { LocalRequirementsCard } from "./cards/LocalRequirementsCard"
 import { ResourcesCard } from "./cards/ResourcesCard"
+import { FeedbackButton } from "@/components/feedback/FeedbackButton"
+import { FeedbackCardWrapper } from "@/components/feedback/FeedbackCardWrapper"
 import type { JurisdictionState, JurisdictionCounty } from "@/types/jurisdiction"
 
 type Props = {
@@ -34,6 +36,16 @@ export function CountyDetailPanel({ selectedState, selectedCounty }: Props) {
   const abbr = stateSlugToAbbr(selectedState.slug)
   const hasFees = (selectedCounty.fees?.length ?? 0) > 0
   const hasTimelines = (selectedCounty.estimatedTimelines?.length ?? 0) > 0
+
+  const entitySlug = `${selectedState.slug}/${selectedCounty.slug}`
+  const entityLabel = `${slugToDisplayName(selectedCounty.slug)}${
+    abbr ? `, ${abbr}` : `, ${slugToDisplayName(selectedState.slug)}`
+  }`
+
+  const hasLocalReq =
+    Boolean(selectedCounty.localRequirements) ||
+    Boolean(selectedCounty.paymentMethods) ||
+    Boolean(selectedCounty.publicationNewspaper)
 
   return (
     <ScrollArea.Root className="h-full">
@@ -57,6 +69,12 @@ export function CountyDetailPanel({ selectedState, selectedCounty }: Props) {
                   <span>Updated {selectedCounty.lastUpdated}</span>
                 </div>
               )}
+              <FeedbackButton
+                entityType="jurisdiction"
+                entitySlug={entitySlug}
+                entityLabel={entityLabel}
+                variant="entity"
+              />
             </div>
           </div>
           <hr className="border-border mt-4" />
@@ -65,39 +83,125 @@ export function CountyDetailPanel({ selectedState, selectedCounty }: Props) {
         {/* Cards */}
         <div className="px-6 pb-6 flex flex-col gap-4">
           {selectedState.quickReference && (
-            <QuickReferenceCard state={selectedState} />
+            <FeedbackCardWrapper
+              entityType="jurisdiction"
+              entitySlug={entitySlug}
+              entityLabel={entityLabel}
+              fieldPath="quickReference"
+              fieldLabel="Quick reference"
+            >
+              <QuickReferenceCard state={selectedState} />
+            </FeedbackCardWrapper>
           )}
 
           {selectedCounty.overview && (
-            <OverviewCard overview={selectedCounty.overview} />
+            <FeedbackCardWrapper
+              entityType="jurisdiction"
+              entitySlug={entitySlug}
+              entityLabel={entityLabel}
+              fieldPath="overview"
+              fieldLabel="Overview"
+            >
+              <OverviewCard overview={selectedCounty.overview} />
+            </FeedbackCardWrapper>
           )}
 
-          {hasFees && <FeesCard fees={selectedCounty.fees!} />}
+          {hasFees && (
+            <FeedbackCardWrapper
+              entityType="jurisdiction"
+              entitySlug={entitySlug}
+              entityLabel={entityLabel}
+              fieldPath="fees"
+              fieldLabel="Fees"
+            >
+              <FeesCard fees={selectedCounty.fees!} />
+            </FeedbackCardWrapper>
+          )}
 
-          {hasTimelines && <TimelinesCard timelines={selectedCounty.estimatedTimelines!} />}
+          {hasTimelines && (
+            <FeedbackCardWrapper
+              entityType="jurisdiction"
+              entitySlug={entitySlug}
+              entityLabel={entityLabel}
+              fieldPath="estimatedTimelines"
+              fieldLabel="Timelines"
+            >
+              <TimelinesCard timelines={selectedCounty.estimatedTimelines!} />
+            </FeedbackCardWrapper>
+          )}
 
-          <CourthouseCard county={selectedCounty} />
+          <FeedbackCardWrapper
+            entityType="jurisdiction"
+            entitySlug={entitySlug}
+            entityLabel={entityLabel}
+            fieldPath="courthouse"
+            fieldLabel="Courthouse"
+          >
+            <CourthouseCard county={selectedCounty} />
+          </FeedbackCardWrapper>
 
           {(selectedCounty.filingSteps?.length ?? 0) > 0 && (
-            <FilingStepsCard steps={selectedCounty.filingSteps!} />
+            <FeedbackCardWrapper
+              entityType="jurisdiction"
+              entitySlug={entitySlug}
+              entityLabel={entityLabel}
+              fieldPath="filingSteps"
+              fieldLabel="Filing steps"
+            >
+              <FilingStepsCard steps={selectedCounty.filingSteps!} />
+            </FeedbackCardWrapper>
           )}
 
-          <LocalRequirementsCard
-            localRequirements={selectedCounty.localRequirements ?? null}
-            paymentMethods={selectedCounty.paymentMethods ?? null}
-            publicationNewspaper={selectedCounty.publicationNewspaper ?? null}
-          />
+          {hasLocalReq && (
+            <FeedbackCardWrapper
+              entityType="jurisdiction"
+              entitySlug={entitySlug}
+              entityLabel={entityLabel}
+              fieldPath="localRequirements"
+              fieldLabel="Local requirements"
+            >
+              <LocalRequirementsCard
+                localRequirements={selectedCounty.localRequirements ?? null}
+                paymentMethods={selectedCounty.paymentMethods ?? null}
+                publicationNewspaper={selectedCounty.publicationNewspaper ?? null}
+              />
+            </FeedbackCardWrapper>
+          )}
 
           {(selectedCounty.forms?.length ?? 0) > 0 && (
-            <FormsCard forms={selectedCounty.forms!} />
+            <FeedbackCardWrapper
+              entityType="jurisdiction"
+              entitySlug={entitySlug}
+              entityLabel={entityLabel}
+              fieldPath="forms"
+              fieldLabel="Forms"
+            >
+              <FormsCard forms={selectedCounty.forms!} />
+            </FeedbackCardWrapper>
           )}
 
           {selectedCounty.faqs.length > 0 && (
-            <FAQsCard faqs={selectedCounty.faqs} />
+            <FeedbackCardWrapper
+              entityType="jurisdiction"
+              entitySlug={entitySlug}
+              entityLabel={entityLabel}
+              fieldPath="faqs"
+              fieldLabel="FAQs"
+            >
+              <FAQsCard faqs={selectedCounty.faqs} />
+            </FeedbackCardWrapper>
           )}
 
           {selectedCounty.resources.length > 0 && (
-            <ResourcesCard resources={selectedCounty.resources} />
+            <FeedbackCardWrapper
+              entityType="jurisdiction"
+              entitySlug={entitySlug}
+              entityLabel={entityLabel}
+              fieldPath="resources"
+              fieldLabel="Resources"
+            >
+              <ResourcesCard resources={selectedCounty.resources} />
+            </FeedbackCardWrapper>
           )}
         </div>
       </ScrollArea.Viewport>
