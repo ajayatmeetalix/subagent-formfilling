@@ -23,6 +23,8 @@ import {
 import * as ScrollArea from "@radix-ui/react-scroll-area"
 import { cleanUrl, formatProse } from "@/lib/jurisdictionUtils"
 import { getCategoryIcon } from "@/lib/institutionUtils"
+import { FeedbackButton } from "@/components/feedback/FeedbackButton"
+import { FeedbackCardWrapper } from "@/components/feedback/FeedbackCardWrapper"
 import type { Institution } from "@/types/institution"
 
 type Props = {
@@ -41,6 +43,16 @@ export function InstitutionDetailPanel({ institution }: Props) {
 
   const CategoryIcon = getCategoryIcon(institution.category)
   const notifyUrl = cleanUrl(institution.online_notification_url)
+
+  const entitySlug = institution.slug ?? institution.institution_name
+  const entityLabel = institution.institution_name
+
+  const hasContact =
+    Boolean(institution.estate_phone) ||
+    Boolean(institution.fax) ||
+    Boolean(institution.hours) ||
+    Boolean(institution.mailing_address) ||
+    Boolean(institution.overnight_address)
 
   return (
     <ScrollArea.Root className="h-full">
@@ -78,6 +90,12 @@ export function InstitutionDetailPanel({ institution }: Props) {
                   Online Notification Portal <ExternalLink size={11} />
                 </a>
               )}
+              <FeedbackButton
+                entityType="institution"
+                entitySlug={entitySlug}
+                entityLabel={entityLabel}
+                variant="entity"
+              />
             </div>
           </div>
           <hr className="border-border mt-4" />
@@ -86,67 +104,143 @@ export function InstitutionDetailPanel({ institution }: Props) {
         {/* Cards */}
         <div className="px-6 pb-6 flex flex-col gap-4">
           {/* Contact */}
-          <ContactCard institution={institution} />
+          {hasContact && (
+            <FeedbackCardWrapper
+              entityType="institution"
+              entitySlug={entitySlug}
+              entityLabel={entityLabel}
+              fieldPath="contact"
+              fieldLabel="Contact"
+            >
+              <ContactCard institution={institution} />
+            </FeedbackCardWrapper>
+          )}
 
           {/* Overview */}
           {institution.overview && (
-            <OverviewCard
-              text={institution.overview}
-              institutionName={institution.institution_name}
-            />
+            <FeedbackCardWrapper
+              entityType="institution"
+              entitySlug={entitySlug}
+              entityLabel={entityLabel}
+              fieldPath="overview"
+              fieldLabel="Overview"
+            >
+              <OverviewCard
+                text={institution.overview}
+                institutionName={institution.institution_name}
+              />
+            </FeedbackCardWrapper>
           )}
 
           {/* Notification process */}
           {institution.notification_process && (
-            <ProseCard
-              title="Notification Process"
-              text={institution.notification_process}
-              icon={<ListChecks size={14} />}
-            />
+            <FeedbackCardWrapper
+              entityType="institution"
+              entitySlug={entitySlug}
+              entityLabel={entityLabel}
+              fieldPath="notification_process"
+              fieldLabel="Notification process"
+            >
+              <ProseCard
+                title="Notification Process"
+                text={institution.notification_process}
+                icon={<ListChecks size={14} />}
+              />
+            </FeedbackCardWrapper>
           )}
 
           {/* Required documents */}
           {(institution.required_documents ||
             institution.document_checklist_table) && (
-            <RequiredDocumentsCard
-              text={institution.required_documents}
-              checklistTable={institution.document_checklist_table}
-              institutionName={institution.institution_name}
-            />
+            <FeedbackCardWrapper
+              entityType="institution"
+              entitySlug={entitySlug}
+              entityLabel={entityLabel}
+              fieldPath="required_documents"
+              fieldLabel="Required documents"
+            >
+              <RequiredDocumentsCard
+                text={institution.required_documents}
+                checklistTable={institution.document_checklist_table}
+                institutionName={institution.institution_name}
+              />
+            </FeedbackCardWrapper>
           )}
 
           {/* Account types */}
           {institution.account_types && (
-            <AccountTypesCard text={institution.account_types} />
+            <FeedbackCardWrapper
+              entityType="institution"
+              entitySlug={entitySlug}
+              entityLabel={entityLabel}
+              fieldPath="account_types"
+              fieldLabel="Account types"
+            >
+              <AccountTypesCard text={institution.account_types} />
+            </FeedbackCardWrapper>
           )}
 
           {/* Timelines */}
           {(institution.timelines || institution.timelines_table) && (
-            <TimelinesCard
-              text={institution.timelines}
-              table={institution.timelines_table}
-            />
+            <FeedbackCardWrapper
+              entityType="institution"
+              entitySlug={entitySlug}
+              entityLabel={entityLabel}
+              fieldPath="timelines"
+              fieldLabel="Timelines"
+            >
+              <TimelinesCard
+                text={institution.timelines}
+                table={institution.timelines_table}
+              />
+            </FeedbackCardWrapper>
           )}
 
           {/* State considerations */}
           {(institution.state_considerations || institution.state_table) && (
-            <StateConsiderationsCard
-              text={institution.state_considerations}
-              table={institution.state_table}
-              institutionName={institution.institution_name}
-            />
+            <FeedbackCardWrapper
+              entityType="institution"
+              entitySlug={entitySlug}
+              entityLabel={entityLabel}
+              fieldPath="state_considerations"
+              fieldLabel="State considerations"
+            >
+              <StateConsiderationsCard
+                text={institution.state_considerations}
+                table={institution.state_table}
+                institutionName={institution.institution_name}
+              />
+            </FeedbackCardWrapper>
           )}
 
           {/* Tips and pitfalls */}
           {institution.tips_and_pitfalls && (
-            <TipsCard
-              text={institution.tips_and_pitfalls}
-              institutionName={institution.institution_name}
-            />
+            <FeedbackCardWrapper
+              entityType="institution"
+              entitySlug={entitySlug}
+              entityLabel={entityLabel}
+              fieldPath="tips_and_pitfalls"
+              fieldLabel="Tips and pitfalls"
+            >
+              <TipsCard
+                text={institution.tips_and_pitfalls}
+                institutionName={institution.institution_name}
+              />
+            </FeedbackCardWrapper>
           )}
 
           {/* FAQ */}
-          <FaqCard text={institution.faq} />
+          {institution.faq && (
+            <FeedbackCardWrapper
+              entityType="institution"
+              entitySlug={entitySlug}
+              entityLabel={entityLabel}
+              fieldPath="faq"
+              fieldLabel="FAQ"
+            >
+              <FaqCard text={institution.faq} />
+            </FeedbackCardWrapper>
+          )}
         </div>
       </ScrollArea.Viewport>
       <ScrollArea.Scrollbar

@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils"
 import { slugToDisplayName } from "@/lib/jurisdictionUtils"
 import { listCategories } from "@/lib/institutionUtils"
 import { SearchCombobox, type Suggestion } from "./SearchCombobox"
+import { OperatorBadge } from "@/components/feedback/OperatorBadge"
 import type { JurisdictionState } from "@/types/jurisdiction"
 import type { Institution } from "@/types/institution"
 import type { ReadonlyURLSearchParams } from "next/navigation"
@@ -199,21 +200,24 @@ export function ResearchFilters({
             size="sm"
           />
         </div>
-        <button
-          type="button"
-          onClick={handleReset}
-          disabled={!hasActiveFilters}
-          className={cn(
-            "ml-auto shrink-0 inline-flex items-center gap-1.5 h-9 px-3 text-sm rounded-md border transition-colors",
-            hasActiveFilters
-              ? "border-border bg-card text-foreground hover:bg-secondary"
-              : "border-border bg-card text-muted-foreground opacity-50 cursor-not-allowed"
-          )}
-          title="Clear all filters"
-        >
-          <RotateCcw size={14} />
-          <span className="hidden md:inline">Reset</span>
-        </button>
+        <div className="ml-auto flex items-center gap-1.5 shrink-0">
+          <OperatorBadge />
+          <button
+            type="button"
+            onClick={handleReset}
+            disabled={!hasActiveFilters}
+            className={cn(
+              "shrink-0 inline-flex items-center gap-1.5 h-9 px-3 text-sm rounded-md border transition-colors",
+              hasActiveFilters
+                ? "border-border bg-card text-foreground hover:bg-secondary"
+                : "border-border bg-card text-muted-foreground opacity-50 cursor-not-allowed"
+            )}
+            title="Clear all filters"
+          >
+            <RotateCcw size={14} />
+            <span className="hidden md:inline">Reset</span>
+          </button>
+        </div>
       </div>
 
       {/* Row 2: tabs + contextual filters */}
