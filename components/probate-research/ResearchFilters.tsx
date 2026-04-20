@@ -274,7 +274,7 @@ export function ResearchFilters({
                 )}
               >
                 <MapPin size={14} className="text-muted-foreground" />
-                <Select.Value placeholder="All Jurisdictions" />
+                <Select.Value placeholder="All States" />
                 <Select.Icon className="ml-auto">
                   <ChevronDown
                     size={14}
@@ -292,7 +292,7 @@ export function ResearchFilters({
                     <ChevronUp size={14} />
                   </Select.ScrollUpButton>
                   <Select.Viewport className="max-h-64 overflow-y-auto">
-                    <SelectItem value={ALL_SENTINEL}>All Jurisdictions</SelectItem>
+                    <SelectItem value={ALL_SENTINEL}>All States</SelectItem>
                     {sortedStates.map((state) => (
                       <SelectItem key={state.slug} value={state.slug}>
                         {slugToDisplayName(state.slug)}
