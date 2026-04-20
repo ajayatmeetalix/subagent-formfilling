@@ -13,7 +13,7 @@ type ParsedItem = {
 }
 
 // Pre-process scraped text to fix common concatenation issues where a header
-// is smooshed into the next sentence, e.g. "ProceduresE-Filing:" -> "Procedures. E-Filing:"
+// is smooshed into the next sentence, e.g. "ProceduresPayment:" -> "Procedures. Payment:"
 function preprocessRequirements(text: string): string {
   return text
     // Insert sentence break when "Procedures" is directly followed by a capital letter

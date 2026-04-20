@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { ChevronRight, ChevronDown, SearchX, Zap } from "lucide-react"
+import { ChevronRight, ChevronDown, SearchX } from "lucide-react"
 import * as Collapsible from "@radix-ui/react-collapsible"
 import * as ScrollArea from "@radix-ui/react-scroll-area"
 import { cn } from "@/lib/utils"
@@ -127,15 +127,6 @@ export function StateCountyList({
                           )}
                         >
                           <span className="flex-1">{slugToDisplayName(county.slug)}</span>
-                          {county.efilingRequired === true && (
-                            <Zap
-                              size={12}
-                              className={cn(
-                                "ml-1 shrink-0",
-                                isSelected ? "text-primary-foreground" : "text-accent-foreground"
-                              )}
-                            />
-                          )}
                         </button>
                       )
                     })}

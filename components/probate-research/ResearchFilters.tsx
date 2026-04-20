@@ -10,7 +10,6 @@ import {
   RotateCcw,
   Landmark,
   MapPin,
-  Layers,
 } from "lucide-react"
 import * as Select from "@radix-ui/react-select"
 import { cn } from "@/lib/utils"
@@ -30,13 +29,6 @@ type Props = {
 }
 
 const ALL_SENTINEL = "__all__"
-
-const EFILING_OPTIONS = [
-  { value: ALL_SENTINEL, label: "All E-Filing" },
-  { value: "required", label: "E-Filing Required" },
-  { value: "not-required", label: "E-Filing Not Required" },
-  { value: "unknown", label: "E-Filing Unknown" },
-]
 
 function toSelectValue(param: string): string {
   return param === "" ? ALL_SENTINEL : param
@@ -74,7 +66,6 @@ export function ResearchFilters({
 }: Props) {
   const q = searchParams.get("q") ?? ""
   const stateValue = searchParams.get("state") ?? ""
-  const efilingValue = searchParams.get("efiling") ?? ""
   const categoryValue = searchParams.get("category") ?? ""
   const tab = (searchParams.get("tab") ?? "jurisdictions") as
     | "jurisdictions"
@@ -150,9 +141,7 @@ export function ResearchFilters({
 
   const categories = listCategories(institutions)
 
-  const hasActiveFilters = Boolean(
-    q || stateValue || efilingValue || categoryValue
-  )
+  const hasActiveFilters = Boolean(q || stateValue || categoryValue)
 
   const handleReset = () => {
     setLocalSearch("")
@@ -160,7 +149,6 @@ export function ResearchFilters({
       q: null,
       state: null,
       county: null,
-      efiling: null,
       category: null,
       institution: null,
     })
@@ -179,7 +167,6 @@ export function ResearchFilters({
         tab: "institutions",
         state: null,
         county: null,
-        efiling: null,
       })
     }
   }
@@ -274,7 +261,7 @@ export function ResearchFilters({
                 )}
               >
                 <MapPin size={14} className="text-muted-foreground" />
-                <Select.Value placeholder="All Jurisdictions" />
+                <Select.Value placeholder="All States" />
                 <Select.Icon className="ml-auto">
                   <ChevronDown
                     size={14}
@@ -292,7 +279,7 @@ export function ResearchFilters({
                     <ChevronUp size={14} />
                   </Select.ScrollUpButton>
                   <Select.Viewport className="max-h-64 overflow-y-auto">
-                    <SelectItem value={ALL_SENTINEL}>All Jurisdictions</SelectItem>
+                    <SelectItem value={ALL_SENTINEL}>All States</SelectItem>
                     {sortedStates.map((state) => (
                       <SelectItem key={state.slug} value={state.slug}>
                         {slugToDisplayName(state.slug)}
@@ -306,43 +293,6 @@ export function ResearchFilters({
               </Select.Portal>
             </Select.Root>
 
-            <Select.Root
-              value={toSelectValue(efilingValue)}
-              onValueChange={(value) =>
-                setParam("efiling", fromSelectValue(value))
-              }
-            >
-              <Select.Trigger
-                className={cn(
-                  "flex items-center gap-2 h-9 px-3 text-sm rounded-md border border-border bg-card hover:border-muted-foreground outline-none transition-colors min-w-[160px]",
-                  efilingValue ? "text-foreground" : "text-muted-foreground"
-                )}
-              >
-                <Layers size={14} className="text-muted-foreground" />
-                <Select.Value placeholder="All E-Filing" />
-                <Select.Icon className="ml-auto">
-                  <ChevronDown
-                    size={14}
-                    className="text-muted-foreground"
-                  />
-                </Select.Icon>
-              </Select.Trigger>
-              <Select.Portal>
-                <Select.Content
-                  className="z-50 bg-card rounded-lg border border-border shadow-lg p-1"
-                  position="popper"
-                  sideOffset={4}
-                >
-                  <Select.Viewport>
-                    {EFILING_OPTIONS.map((opt) => (
-                      <SelectItem key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </SelectItem>
-                    ))}
-                  </Select.Viewport>
-                </Select.Content>
-              </Select.Portal>
-            </Select.Root>
           </>
         ) : (
           <Select.Root
@@ -395,7 +345,6 @@ export function ResearchFilters({
         <ActiveFilterChips
           q={q}
           stateValue={stateValue}
-          efilingValue={efilingValue}
           tab={tab}
           setParams={setParams}
           setLocalSearch={setLocalSearch}
@@ -453,14 +402,12 @@ function TabButton({
 function ActiveFilterChips({
   q,
   stateValue,
-  efilingValue,
   tab,
   setParams,
   setLocalSearch,
 }: {
   q: string
   stateValue: string
-  efilingValue: string
   tab: "jurisdictions" | "institutions"
   setParams: (updates: Record<string, string | null>) => void
   setLocalSearch: (v: string) => void
@@ -482,18 +429,6 @@ function ActiveFilterChips({
       key: "state",
       label: `State: ${slugToDisplayName(stateValue)}`,
       onRemove: () => setParams({ state: null, county: null }),
-    })
-  }
-  if (tab === "jurisdictions" && efilingValue) {
-    const m: Record<string, string> = {
-      required: "E-Filing Required",
-      "not-required": "E-Filing Not Required",
-      unknown: "E-Filing Unknown",
-    }
-    chips.push({
-      key: "efiling",
-      label: m[efilingValue] ?? efilingValue,
-      onRemove: () => setParams({ efiling: null }),
     })
   }
   // Category is intentionally not surfaced as an active-filter chip —

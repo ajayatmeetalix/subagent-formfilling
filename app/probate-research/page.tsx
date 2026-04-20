@@ -5,7 +5,7 @@ import { useMemo } from "react"
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels"
 import rawData from "../../swiftprobate_full.json"
 import rawInstitutions from "../../swiftprobate_institutions.json"
-import type { JurisdictionState, EfilingFilter } from "@/types/jurisdiction"
+import type { JurisdictionState } from "@/types/jurisdiction"
 import type { Institution } from "@/types/institution"
 import { filterJurisdictions, findState, findCounty } from "@/lib/jurisdictionUtils"
 import { filterInstitutions, findInstitution } from "@/lib/institutionUtils"
@@ -27,9 +27,6 @@ export default function ResearchNexusPage() {
   const q = searchParams.get("q") ?? ""
   const stateSlug = searchParams.get("state") ?? ""
   const countySlug = searchParams.get("county") ?? ""
-  const efilingFilter = (searchParams.get("efiling") ?? null) as
-    | EfilingFilter
-    | null
   const institutionSlug = searchParams.get("institution") ?? ""
   const categoryFilter = searchParams.get("category") ?? ""
   const tab = ((searchParams.get("tab") ?? "jurisdictions") as Tab)
@@ -39,9 +36,8 @@ export default function ResearchNexusPage() {
       filterJurisdictions(jurisdictionData, {
         query: q,
         stateSlug: stateSlug || null,
-        efilingFilter,
       }),
-    [q, stateSlug, efilingFilter]
+    [q, stateSlug]
   )
 
   const filteredInstitutions = useMemo(

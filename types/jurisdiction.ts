@@ -85,10 +85,7 @@ export type CountyFaq = {
 }
 
 // For use in filter functions
-export type EfilingFilter = "required" | "not-required" | "unknown"
-
 export type JurisdictionFilterOptions = {
   query: string
   stateSlug: string | null
-  efilingFilter: EfilingFilter | null
 }
