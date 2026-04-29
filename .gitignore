@@ -45,3 +45,11 @@ next-env.d.ts
 
 # claude
 .claude/
+
+# Override a global gitignore rule (next.user-config.*) so the file
+# referenced by the v0-injected next.config.mjs ships with the repo.
+# Without this, Vercel's clean clone fails with ERR_MODULE_NOT_FOUND.
+!next.user-config.mjs
+!next.user-config.js
+!next.user-config.cjs
+!next.user-config.ts
