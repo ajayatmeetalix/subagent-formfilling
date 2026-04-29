@@ -3,81 +3,215 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* =============================================================================
+   ALIX DESIGN SYSTEM
+   Estate planning platform — trustworthy navy + warm editorial neutrals.
+   See DESIGN.md for full philosophy. Headings stay weight 400; primary CTAs
+   are always pill-shaped; shadows are layered & soft; never use cool grays.
+   ============================================================================= */
+
 :root {
-  /* Alix Rebrand 2026 Design System */
-  --background: #FFFFFF;
-  --foreground: #1D1A18;
-  --card: #FFFFFF;
-  --card-foreground: #1D1A18;
-  --popover: #FFFFFF;
-  --popover-foreground: #1D1A18;
-  --primary: #0C2553;
-  --primary-foreground: #FFFFFF;
-  --secondary: #F4F3F1;
-  --secondary-foreground: #1D1A18;
-  --muted: #E8E5E1;
-  --muted-foreground: #6B6B6B;
-  --accent: #A0DAE0;
-  --accent-foreground: #0C2553;
-  --destructive: #DC2626;
-  --destructive-foreground: #FFFFFF;
-  --border: #E8E5E1;
-  --input: #E8E5E1;
-  --ring: #0C2553;
-  --chart-1: #0C2553;
-  --chart-2: #A0DAE0;
-  --chart-3: #1D1A18;
-  --chart-4: #9E9E9E;
-  --chart-5: #E8E5E1;
-  --radius: 0.625rem;
-  --sidebar: #FFFFFF;
-  --sidebar-foreground: #1D1A18;
-  --sidebar-primary: #0C2553;
-  --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #F4F3F1;
-  --sidebar-accent-foreground: #1D1A18;
-  --sidebar-border: #E8E5E1;
-  --sidebar-ring: #0C2553;
+  /* ---- Core palette --------------------------------------------------- */
+  --alix-white: #ffffff;
+  --alix-tan: #f4f3f1;
+  --alix-tan-border: #e8e5e1;
+  --alix-navy: #0c2553;
+  --alix-blue: #1170db;
+  --alix-blue-cta: #043ca5;
+  --alix-blue-symbol: #a0dae0;
+  --alix-blue-light: #d7f5f9;
+  --alix-purple: #b6abfd;
+  --alix-purple-light: #e2defe;
+  --alix-ink: #1d1a18;
+  --alix-working-text: #2f3136;
+  --alix-disabled: #9e9e9e;
+
+  /* ---- Warm tonal scales (use instead of cool grays) ------------------ */
+  --alix-pearl-40: #fbfaf7;
+  --alix-pearl-60: #faf8f3;
+  --alix-pearl-100: #f6f3eb;
+  --alix-sand-40: #f4f0e7;
+  --alix-sand-60: #efe9dc;
+  --alix-sand-80: #e9e1d0;
+  --alix-sand-100: #e4dac4;
+  --alix-chocolate-40: #ddcdc5;
+  --alix-chocolate-60: #cdb4a9;
+  --alix-chocolate-80: #bc9b8c;
+  --alix-chocolate-100: #ab826f;
+  --alix-charcoal-40: #bfbdb9;
+  --alix-charcoal-60: #838080;
+  --alix-charcoal-80: #5a5555;
+  --alix-charcoal-100: #312b2b;
+
+  /* ---- Accents (data viz / status only — never primary chrome) -------- */
+  --alix-olive: #a39b0c;
+  --alix-olive-soft: #c8c36d;
+  --alix-mustard: #eed28f;
+  --alix-coral: #ff7759;
+  --alix-coral-soft: #ffad9b;
+  --alix-salmon: #ffb5a8;
+  --alix-salmon-soft: #ffc4b9;
+  --alix-lavender: #d08fe3;
+  --alix-lavender-soft: #e3bcee;
+  --alix-cornflower: #7495ff;
+  --alix-cornflower-soft: #abbfff;
+  --alix-pine: #326e5e;
+  --alix-pine-soft: #84a89e;
+  --alix-mint: #c3ebb5;
+  --alix-mint-soft: #dbf3d3;
+
+  /* ---- Semantic (MD3-style roles) ------------------------------------- */
+  --alix-success: #237f00;
+  --alix-success-container: #dcfce7;
+  --alix-success-on-container: #15803d;
+  --alix-warning: #b45309;
+  --alix-warning-container: #fef3c7;
+  --alix-info: #1d4ed8;
+  --alix-info-container: #dbeafe;
+  --alix-error: #ff5c2f;
+  --alix-error-container: #c10700;
+
+  /* ---- Layered shadows (never use a single hard shadow) --------------- */
+  --alix-shadow-card:
+    0 1px 1px 0 rgba(0, 0, 0, 0.04), 0 3px 3px 0 rgba(0, 0, 0, 0.03),
+    0 6px 3px 0 rgba(0, 0, 0, 0.02), 0 10px 4px 0 rgba(0, 0, 0, 0.01);
+  --alix-shadow-small:
+    0 1px 3px 0 rgba(0, 0, 0, 0.04), 0 5px 5px 0 rgba(0, 0, 0, 0.03),
+    0 10px 6px 0 rgba(0, 0, 0, 0.02), 0 18px 7px 0 rgba(0, 0, 0, 0.01);
+  --alix-shadow-medium:
+    0 3px 8px 0 rgba(0, 0, 0, 0.08), 0 14px 14px 0 rgba(0, 0, 0, 0.07),
+    0 31px 18px 0 rgba(0, 0, 0, 0.04), 0 55px 22px 0 rgba(0, 0, 0, 0.01);
+  --alix-shadow-large:
+    0 3px 6px 0 rgba(0, 0, 0, 0.12), 0 12px 12px 0 rgba(0, 0, 0, 0.10),
+    0 26px 16px 0 rgba(0, 0, 0, 0.06), 0 46px 18px 0 rgba(0, 0, 0, 0.02);
+  --alix-shadow-button:
+    0 3px 1px -2px rgba(0, 0, 0, 0.20), 0 2px 2px 0 rgba(0, 0, 0, 0.14),
+    0 1px 5px 0 rgba(0, 0, 0, 0.12);
+  --alix-shadow-footer: 0 -2px 8px 0 rgba(51, 51, 51, 0.13);
+  --alix-shadow-focus-ring: 0 0 0 3px rgba(17, 112, 219, 0.25);
+
+  /* ---- Motion --------------------------------------------------------- */
+  --alix-duration-fast: 180ms;
+  --alix-duration-base: 200ms;
+  --alix-duration-standard: 250ms;
+  --alix-duration-slow: 400ms;
+  --alix-easing-standard: cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* ---- Layout --------------------------------------------------------- */
+  --alix-sidebar-width: 240px;
+  --alix-content-max-width: 1200px;
+  --alix-page-gutter: 24px;
+
+  /* =====================================================================
+     shadcn / radix tokens — mapped onto the Alix palette so every existing
+     component picks up the rebrand without ad-hoc overrides.
+     ===================================================================== */
+  --background: var(--alix-white);
+  --foreground: var(--alix-ink);
+
+  --card: var(--alix-tan);
+  --card-foreground: var(--alix-ink);
+
+  --popover: var(--alix-white);
+  --popover-foreground: var(--alix-ink);
+
+  --primary: var(--alix-navy);
+  --primary-foreground: var(--alix-white);
+
+  --secondary: var(--alix-tan);
+  --secondary-foreground: var(--alix-ink);
+
+  --muted: var(--alix-pearl-100);
+  --muted-foreground: var(--alix-charcoal-80);
+
+  --accent: var(--alix-blue-light);
+  --accent-foreground: var(--alix-navy);
+
+  --destructive: var(--alix-error);
+  --destructive-foreground: var(--alix-white);
+
+  --border: var(--alix-tan-border);
+  --input: var(--alix-tan-border);
+  --ring: var(--alix-blue);
+
+  /* Data viz: lean on the warm accents, not Tailwind defaults. */
+  --chart-1: var(--alix-navy);
+  --chart-2: var(--alix-blue);
+  --chart-3: var(--alix-coral);
+  --chart-4: var(--alix-pine);
+  --chart-5: var(--alix-purple);
+
+  /* Card radius — moderate. CTAs override to fully pill via .rounded-pill. */
+  --radius: 0.75rem; /* 12px — admin cards / pill-tab inner */
+
+  /* Sidebar — white with light-purple selected items. */
+  --sidebar: var(--alix-white);
+  --sidebar-foreground: var(--alix-ink);
+  --sidebar-primary: var(--alix-navy);
+  --sidebar-primary-foreground: var(--alix-white);
+  --sidebar-accent: var(--alix-purple-light);
+  --sidebar-accent-foreground: var(--alix-navy);
+  --sidebar-border: var(--alix-tan-border);
+  --sidebar-ring: var(--alix-blue);
 }
 
 .dark {
-  --background: #1D1A18;
-  --foreground: #F4F3F1;
-  --card: #1D1A18;
-  --card-foreground: #F4F3F1;
-  --popover: #1D1A18;
-  --popover-foreground: #F4F3F1;
-  --primary: #A0DAE0;
-  --primary-foreground: #0C2553;
-  --secondary: #2a2724;
-  --secondary-foreground: #F4F3F1;
-  --muted: #2a2724;
-  --muted-foreground: #A8A8A8;
-  --accent: #A0DAE0;
-  --accent-foreground: #0C2553;
-  --destructive: #DC2626;
-  --destructive-foreground: #FFFFFF;
-  --border: #2a2724;
-  --input: #2a2724;
-  --ring: #A0DAE0;
-  --chart-1: #A0DAE0;
-  --chart-2: #0C2553;
-  --chart-3: #F4F3F1;
-  --chart-4: #9E9E9E;
-  --chart-5: #2a2724;
-  --sidebar: #1D1A18;
-  --sidebar-foreground: #F4F3F1;
-  --sidebar-primary: #A0DAE0;
-  --sidebar-primary-foreground: #0C2553;
-  --sidebar-accent: #2a2724;
-  --sidebar-accent-foreground: #F4F3F1;
-  --sidebar-border: #2a2724;
-  --sidebar-ring: #A0DAE0;
+  /* Dark mode: navy-deep page with cream foreground. Accents shift up
+     (blue-symbol, purple) so saturated chrome still reads against navy. */
+  --background: #0a1d3f;
+  --foreground: var(--alix-tan);
+
+  --card: #102a5c;
+  --card-foreground: var(--alix-tan);
+
+  --popover: #102a5c;
+  --popover-foreground: var(--alix-tan);
+
+  --primary: var(--alix-blue-symbol);
+  --primary-foreground: var(--alix-navy);
+
+  --secondary: #142f63;
+  --secondary-foreground: var(--alix-tan);
+
+  --muted: #142f63;
+  --muted-foreground: var(--alix-chocolate-40);
+
+  --accent: var(--alix-purple);
+  --accent-foreground: var(--alix-navy);
+
+  --destructive: var(--alix-error);
+  --destructive-foreground: var(--alix-white);
+
+  --border: #1a3672;
+  --input: #1a3672;
+  --ring: var(--alix-blue-symbol);
+
+  --chart-1: var(--alix-blue-symbol);
+  --chart-2: var(--alix-purple);
+  --chart-3: var(--alix-coral-soft);
+  --chart-4: var(--alix-mint);
+  --chart-5: var(--alix-mustard);
+
+  --sidebar: #0a1d3f;
+  --sidebar-foreground: var(--alix-tan);
+  --sidebar-primary: var(--alix-blue-symbol);
+  --sidebar-primary-foreground: var(--alix-navy);
+  --sidebar-accent: #142f63;
+  --sidebar-accent-foreground: var(--alix-tan);
+  --sidebar-border: #1a3672;
+  --sidebar-ring: var(--alix-blue-symbol);
 }
 
 @theme inline {
-  --font-sans: "Geist", "Geist Fallback";
-  --font-mono: "Geist Mono", "Geist Mono Fallback";
+  /* Fonts — display serif sets the brand voice; humanist sans does the
+     hard work of body/forms/tables. font-mono retained for code blocks. */
+  --font-sans: var(--font-body), "Inter", -apple-system, "Segoe UI", sans-serif;
+  --font-serif: var(--font-display), "Cormorant Garamond", Georgia, serif;
+  --font-display: var(--font-display), "Cormorant Garamond", Georgia, serif;
+  --font-mono:
+    "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* shadcn semantic colors */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -102,10 +236,67 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+
+  /* Brand colors — exposed as utilities (bg-navy, text-ink, ring-blue, …) */
+  --color-navy: var(--alix-navy);
+  --color-blue: var(--alix-blue);
+  --color-blue-cta: var(--alix-blue-cta);
+  --color-blue-symbol: var(--alix-blue-symbol);
+  --color-blue-light: var(--alix-blue-light);
+  --color-purple: var(--alix-purple);
+  --color-purple-light: var(--alix-purple-light);
+  --color-ink: var(--alix-ink);
+  --color-tan: var(--alix-tan);
+  --color-tan-border: var(--alix-tan-border);
+
+  --color-pearl-40: var(--alix-pearl-40);
+  --color-pearl-60: var(--alix-pearl-60);
+  --color-pearl-100: var(--alix-pearl-100);
+  --color-sand-40: var(--alix-sand-40);
+  --color-sand-60: var(--alix-sand-60);
+  --color-sand-80: var(--alix-sand-80);
+  --color-sand-100: var(--alix-sand-100);
+  --color-chocolate-40: var(--alix-chocolate-40);
+  --color-chocolate-60: var(--alix-chocolate-60);
+  --color-chocolate-80: var(--alix-chocolate-80);
+  --color-chocolate-100: var(--alix-chocolate-100);
+  --color-charcoal-40: var(--alix-charcoal-40);
+  --color-charcoal-60: var(--alix-charcoal-60);
+  --color-charcoal-80: var(--alix-charcoal-80);
+  --color-charcoal-100: var(--alix-charcoal-100);
+
+  --color-olive: var(--alix-olive);
+  --color-olive-soft: var(--alix-olive-soft);
+  --color-mustard: var(--alix-mustard);
+  --color-coral: var(--alix-coral);
+  --color-coral-soft: var(--alix-coral-soft);
+  --color-salmon: var(--alix-salmon);
+  --color-salmon-soft: var(--alix-salmon-soft);
+  --color-lavender: var(--alix-lavender);
+  --color-lavender-soft: var(--alix-lavender-soft);
+  --color-cornflower: var(--alix-cornflower);
+  --color-cornflower-soft: var(--alix-cornflower-soft);
+  --color-pine: var(--alix-pine);
+  --color-pine-soft: var(--alix-pine-soft);
+  --color-mint: var(--alix-mint);
+  --color-mint-soft: var(--alix-mint-soft);
+
+  /* Radii — moderate for cards/inputs, pill for primary CTAs. */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-pill: 100px;
+
+  /* Layered shadows */
+  --shadow-card: var(--alix-shadow-card);
+  --shadow-small: var(--alix-shadow-small);
+  --shadow-medium: var(--alix-shadow-medium);
+  --shadow-large: var(--alix-shadow-large);
+  --shadow-button: var(--alix-shadow-button);
+  --shadow-footer: var(--alix-shadow-footer);
+
+  /* Sidebar */
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
@@ -120,18 +311,134 @@
   * {
     @apply border-border outline-ring/50;
   }
-  body {
-    @apply bg-background text-foreground;
+  html {
+    /* Pleasant default — heading rendering benefits from this on serif. */
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
-  /* Added support for vertical text */
+  body {
+    @apply bg-background text-foreground font-sans;
+    font-feature-settings: "ss01", "cv01";
+  }
+
+  /* Headings: display serif, weight 400, tight tracking. Hierarchy is
+     built from size + tracking, not weight. */
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: var(--font-serif);
+    font-weight: 400;
+    color: var(--alix-ink);
+    text-wrap: balance;
+  }
+  h1 {
+    font-size: 2.5rem;
+    line-height: 1;
+    letter-spacing: -0.02em;
+  }
+  h2 {
+    font-size: 2rem;
+    line-height: 1;
+    letter-spacing: -0.018em;
+  }
+  h3 {
+    font-size: 1.75rem;
+    line-height: 1.1;
+    letter-spacing: -0.016em;
+  }
+  h4 {
+    font-size: 1.5rem;
+    line-height: 1.1;
+  }
+  h5,
+  h6 {
+    font-size: 1.25rem;
+    line-height: 1.1;
+  }
+
+  /* Body & UI text */
+  p {
+    line-height: 1.5;
+    text-wrap: pretty;
+  }
+
+  /* Vertical text helper (kept from prior system) */
   .writing-mode-vertical-rl {
     writing-mode: vertical-rl;
   }
 }
 
-/* Custom animations for empty state */
+@layer components {
+  /* Overline — uppercase, semibold, tracked-out. Used for table headers
+     and section eyebrows. */
+  .text-overline {
+    font-family: var(--font-sans);
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  /* Pill tab container — signature pattern for switching views of the
+     same data ("Assets / Liabilities / Net Worth"). */
+  .pill-tabs {
+    display: inline-flex;
+    gap: 4px;
+    padding: 4px;
+    border: 1px solid var(--alix-tan-border);
+    border-radius: 16px;
+    background: var(--alix-white);
+  }
+  .pill-tabs > * {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 32px;
+    padding: 0 14px;
+    border-radius: 12px;
+    font-family: var(--font-sans);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--alix-working-text);
+    background: transparent;
+    border: 0;
+    cursor: pointer;
+    transition: background var(--alix-duration-fast)
+      var(--alix-easing-standard);
+  }
+  .pill-tabs > *:hover {
+    background: var(--alix-pearl-100);
+  }
+  .pill-tabs > [data-state="active"],
+  .pill-tabs > [aria-selected="true"],
+  .pill-tabs > .is-active {
+    background: var(--alix-purple-light);
+    color: var(--alix-navy);
+  }
+
+  /* Hover-brightness primitive — used by buttons, clickable cards, etc.
+     "Hover applies brightness(0.9) — never a color swap." */
+  .hover-brightness {
+    transition: filter var(--alix-duration-base) ease-in-out;
+  }
+  @media (hover: hover) {
+    .hover-brightness:hover {
+      filter: brightness(0.9);
+    }
+  }
+}
+
+/* =============================================================================
+   Animations
+   ============================================================================= */
 @keyframes float {
-  0%, 100% {
+  0%,
+  100% {
     transform: translateY(0px);
   }
   50% {
