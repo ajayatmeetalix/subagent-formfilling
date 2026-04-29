@@ -1,3 +1,4 @@
+// Deprecated — replaced by /api/flag-rule. Safe to delete.
 import { NextResponse } from "next/server"
 import type { FeedbackPayload, FeedbackIssueType } from "@/lib/feedback/types"
 import { ISSUE_TYPE_LABELS, ISSUE_TYPE_ORDER } from "@/lib/feedback/types"

@@ -10,8 +10,8 @@ import {
   ISSUE_TYPE_ORDER,
   type FeedbackEntityType,
   type FeedbackIssueType,
-  type FeedbackPayload,
 } from "@/lib/feedback/types"
+import type { FlagPayload } from "@/lib/researchFlag"
 import { useFeedback } from "./FeedbackProvider"
 
 type Variant = "field" | "card" | "entity"
@@ -109,24 +109,31 @@ export function FeedbackButton({
     const pageUrl =
       typeof window !== "undefined" ? window.location.href : ""
 
-    const payload: FeedbackPayload = {
-      entity_type: entityType,
-      entity_slug: entitySlug,
-      entity_label: entityLabel,
-      entity_context: entityContext?.trim() || null,
-      field_path: fieldPath,
-      field_label: fieldLabel,
-      issue_type: issueType,
-      current_value: currentValue ?? null,
-      suggested_value: suggestedValue.trim() || null,
-      comment: comment.trim(),
-      submitted_by: name,
-      page_url: pageUrl,
-      source_url: trimmedEvidence || null,
+    // Combine the user's free-text comment with the suggested value and
+    // evidence URL collected by this modal — FlagPayload has no dedicated
+    // fields for those, and the spec says not to add new UI fields.
+    const trimmedSuggested = suggestedValue.trim()
+    const trimmedComment = comment.trim()
+    const commentParts: string[] = []
+    if (trimmedComment) commentParts.push(trimmedComment)
+    if (trimmedSuggested) commentParts.push(`Suggested value: ${trimmedSuggested}`)
+    if (trimmedEvidence) commentParts.push(`Evidence: ${trimmedEvidence}`)
+
+    const payload: FlagPayload = {
+      entityId: entitySlug,
+      entityName: entityLabel,
+      recordType: entityType,
+      category: entityContext?.trim() || undefined,
+      fieldName: fieldLabel || fieldPath || "whole record",
+      currentValue: currentValue ?? undefined,
+      flagType: ISSUE_TYPE_LABELS[issueType],
+      comment: commentParts.join("\n\n"),
+      flaggedBy: name,
+      appUrl: pageUrl || undefined,
     }
 
     try {
-      const res = await fetch("/api/feedback", {
+      const res = await fetch("/api/flag-rule", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),

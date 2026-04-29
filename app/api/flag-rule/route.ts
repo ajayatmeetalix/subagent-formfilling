@@ -1,7 +1,8 @@
-import { NextResponse } from "next/server"
+import { NextResponse, after } from "next/server"
 import { researchFlag, type FlagPayload } from "@/lib/researchFlag"
 
 export const runtime = "nodejs"
+export const maxDuration = 30
 
 function asString(value: unknown, max = 10_000): string {
   if (typeof value !== "string") return ""
@@ -177,10 +178,14 @@ export async function POST(request: Request) {
     )
   }
 
-  // Fire-and-forget research job. Must not block the response.
-  researchFlag({ ...payload, messageTs }).catch((err) => {
-    console.error("[flag-rule] researchFlag threw", err)
-  })
+  // Run the research job after the response is sent. `after` keeps the
+  // function alive on Vercel until the work completes, without blocking
+  // the 200 we return to the client.
+  after(
+    researchFlag({ ...payload, messageTs }).catch((err) => {
+      console.error("[flag-rule] researchFlag threw", err)
+    }),
+  )
 
   return NextResponse.json({ ok: true, ts: messageTs })
 }
