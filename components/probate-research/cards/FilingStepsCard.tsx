@@ -13,46 +13,55 @@ type ParsedStep = {
 type Block =
   | { kind: "p"; text: string }
   | { kind: "dl"; term: string; description: string }
+  | { kind: "header"; term: string }
 
 /**
- * Restore missing whitespace that the scraper dropped between bullet items
- * and concatenated sentences, while leaving normal prose untouched.
+ * The scraped `detail` payload commonly arrives as one wall of text where
+ * bullet boundaries were dropped. Restore them using a small set of *safe*
+ * heuristics tied to punctuation/casing tells in the source data.
+ *
+ *   1. Period directly followed by a capital letter (no space) → boundary.
+ *   2. Closing paren directly followed by a capital letter → boundary.
+ *   3. Long lowercase run welded to a TitleCase word → boundary.
+ *   4. Sentence boundary (". " followed by capital) → paragraph break.
+ *   5. A label that immediately follows another label (": " followed by a
+ *      short TitleCase chain ending in another colon) → paragraph break.
+ *
+ * We deliberately do NOT try to detect inline labels mid-sentence because
+ * that fires inside legitimate phrases like "the Type of Administration
+ * Independent Administration (most common)" and shreds them word-by-word.
  */
 function normalizeBody(text: string): string {
   if (!text) return ""
   let s = text.trim()
 
-  // Period followed immediately by a capital letter (sentence/bullet boundary
-  // with no space): "hearing.Solemn Form" -> paragraph break.
+  // 1. ".Capital" — concatenated sentence boundary.
   s = s.replace(/\.([A-Z])/g, ".\n\n$1")
 
-  // Closing paren followed immediately by a capital letter (bullet boundary):
-  // "if testate)Certified copy" -> paragraph break.
+  // 2. ")Capital" — concatenated bullet boundary.
   s = s.replace(/\)([A-Z])/g, ")\n\n$1")
 
-  // Long lowercase run concatenated with a TitleCase word (≥4 lowercase
-  // letters guards against acronyms like "eFileIL" and brand names):
-  // "transactionsSupervised" -> "transactions" + "Supervised".
+  // 3. "lowercaseTitleCase" with ≥4 lowercase letters (guards against
+  //    legitimate camelCase brand names like "eFileIL").
   s = s.replace(/([a-z]{4,})([A-Z][a-z])/g, "$1\n\n$2")
 
-  // Inline definition-list label preceded by sentence content. Lookbehind
-  // restricts the split to the *start* of the TitleCase chain, not inside
-  // it — so "Independent Administration (most common):" stays intact while
-  // a paragraph break is inserted before it.
+  // 4. Sentence boundary inside a bullet run: ". Capital".
+  s = s.replace(/\.\s+([A-Z])/g, ".\n\n$1")
+
+  // 5. Label-after-label: ":\s+TitleCaseChain:\s". The lookbehind anchor on
+  //    `:` ensures we never split inside a multi-word phrase — the previous
+  //    chain must already have terminated with its own colon.
   s = s.replace(
-    /([\.\?\!,a-z\)])\s+([A-Z][A-Za-z]+(?:\s+(?:[A-Z][A-Za-z]+|\([^)]*\)))*:\s)/g,
+    /(:)\s+([A-Z][A-Za-z']+(?:\s+(?:[A-Z][A-Za-z'&]+|\([^)]*\))){0,4}:\s)/g,
     "$1\n\n$2",
   )
 
-  // Collapse any runs of whitespace inside paragraphs and any extra blank
-  // lines created above.
-  s = s
+  // Collapse internal whitespace and tidy paragraphs.
+  return s
     .split(/\n{2,}/)
     .map((p) => p.replace(/\s+/g, " ").trim())
     .filter(Boolean)
     .join("\n\n")
-
-  return s
 }
 
 /**
@@ -73,7 +82,10 @@ function parseFilingSteps(items: CountyFilingStep[]): {
     if (matches.length >= 2) {
       const steps: ParsedStep[] = matches.map((m, i) => {
         const start = (m.index ?? 0) + m[0].length
-        const end = i + 1 < matches.length ? (matches[i + 1].index ?? detail.length) : detail.length
+        const end =
+          i + 1 < matches.length
+            ? (matches[i + 1].index ?? detail.length)
+            : detail.length
         return {
           number: Number.parseInt(m[1], 10),
           body: normalizeBody(detail.slice(start, end)),
@@ -102,10 +114,12 @@ function parseFilingSteps(items: CountyFilingStep[]): {
   return { steps }
 }
 
+const MAX_LABEL_LEN = 60
+
 /**
- * Splits a normalized step body into renderable blocks. Paragraphs that
- * begin with a "Label: description" pattern become definition-list rows so
- * the term reads as a bold lead-in.
+ * Splits a normalized step body into renderable blocks. A leading
+ * "Label: description" pattern (with a reasonably short label) becomes a
+ * bold lead-in. A bare paragraph that is just "Label:" becomes a sub-header.
  */
 function parseBlocks(body: string): Block[] {
   if (!body) return []
@@ -114,9 +128,13 @@ function parseBlocks(body: string): Block[] {
     .map((p) => p.trim())
     .filter(Boolean)
     .map<Block>((para) => {
-      const m = para.match(/^([A-Z][A-Za-z][^:\n]{0,140}?):\s+(.+)$/s)
-      if (m) {
-        return { kind: "dl", term: m[1].trim(), description: m[2].trim() }
+      const bare = para.match(/^([A-Z][A-Za-z][^:\n]{0,80}?):\s*$/)
+      if (bare && bare[1].length <= MAX_LABEL_LEN) {
+        return { kind: "header", term: bare[1].trim() }
+      }
+      const dl = para.match(/^([A-Z][A-Za-z][^:\n]{0,80}?):\s+(.+)$/s)
+      if (dl && dl[1].length <= MAX_LABEL_LEN) {
+        return { kind: "dl", term: dl[1].trim(), description: dl[2].trim() }
       }
       return { kind: "p", text: para }
     })
@@ -154,14 +172,14 @@ export function FilingStepsCard({ steps }: Props) {
               key={idx}
               className="rounded-md border border-border bg-background p-4"
             >
-              <div className="flex gap-4">
+              <div className="flex items-start gap-4">
                 <span
                   aria-hidden="true"
-                  className="inline-flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-primary font-sans text-sm font-semibold text-primary-foreground tabular-nums"
+                  className="mt-0.5 inline-flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-primary font-sans text-sm font-semibold text-primary-foreground tabular-nums"
                 >
                   {step.number}
                 </span>
-                <div className="flex min-w-0 flex-1 flex-col gap-1 pt-1">
+                <div className="flex min-w-0 flex-1 flex-col gap-1">
                   <p className="text-overline text-muted-foreground">
                     Step {step.number}
                   </p>
@@ -175,20 +193,33 @@ export function FilingStepsCard({ steps }: Props) {
 
               {blocks.length > 0 && (
                 <div className="mt-3 flex flex-col gap-2 pl-12 text-sm leading-relaxed text-foreground">
-                  {blocks.map((block, bi) =>
-                    block.kind === "p" ? (
+                  {blocks.map((block, bi) => {
+                    if (block.kind === "header") {
+                      return (
+                        <p
+                          key={bi}
+                          className="font-semibold text-foreground text-pretty"
+                        >
+                          {block.term}
+                        </p>
+                      )
+                    }
+                    if (block.kind === "dl") {
+                      return (
+                        <p key={bi} className="text-pretty">
+                          <span className="font-semibold text-foreground">
+                            {block.term}:
+                          </span>{" "}
+                          {block.description}
+                        </p>
+                      )
+                    }
+                    return (
                       <p key={bi} className="text-pretty">
                         {block.text}
                       </p>
-                    ) : (
-                      <p key={bi} className="text-pretty">
-                        <span className="font-semibold text-foreground">
-                          {block.term}:
-                        </span>{" "}
-                        {block.description}
-                      </p>
-                    ),
-                  )}
+                    )
+                  })}
                 </div>
               )}
             </li>
