@@ -100,7 +100,7 @@ export function FeedbackButton({
 
     setSubmitting(true)
 
-    const sourceUrl =
+    const pageUrl =
       typeof window !== "undefined" ? window.location.href : ""
 
     const payload: FeedbackPayload = {
@@ -112,10 +112,10 @@ export function FeedbackButton({
       issue_type: issueType,
       current_value: currentValue ?? null,
       suggested_value: suggestedValue.trim() || null,
-      evidence_url: trimmedEvidence || null,
       comment: comment.trim(),
       submitted_by: name,
-      source_url: sourceUrl,
+      page_url: pageUrl,
+      source_url: trimmedEvidence || null,
     }
 
     try {

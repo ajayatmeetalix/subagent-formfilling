@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server"
 import type { FeedbackPayload, FeedbackIssueType } from "@/lib/feedback/types"
-import { ISSUE_TYPE_ORDER } from "@/lib/feedback/types"
+import { ISSUE_TYPE_LABELS, ISSUE_TYPE_ORDER } from "@/lib/feedback/types"
 
 export const runtime = "nodejs"
 
@@ -21,6 +21,69 @@ function asNullableString(value: unknown, max = 10_000): string | null {
   if (typeof value !== "string") return null
   const trimmed = value.slice(0, max).trim()
   return trimmed.length > 0 ? trimmed : null
+}
+
+function truncate(value: string, max: number): string {
+  if (value.length <= max) return value
+  return value.slice(0, max - 1) + "…"
+}
+
+function buildSlackMessage(payload: FeedbackPayload) {
+  const issueLabel = ISSUE_TYPE_LABELS[payload.issue_type]
+  const reporter = payload.submitted_by || "anonymous"
+
+  const fieldDisplay = payload.field_label
+    ? `\`${payload.field_path ?? ""}\` (${payload.field_label})`
+    : payload.field_path
+      ? `\`${payload.field_path}\``
+      : "_whole record_"
+
+  const lines: string[] = [
+    `*Entity:* ${payload.entity_label} (\`${payload.entity_slug}\`)`,
+    `*Field:* ${fieldDisplay}`,
+    `*Type:* ${issueLabel}`,
+  ]
+
+  if (payload.current_value) {
+    lines.push(`*Current:*\n\`\`\`${truncate(payload.current_value, 500)}\`\`\``)
+  }
+  if (payload.suggested_value) {
+    lines.push(
+      `*Suggested:*\n\`\`\`${truncate(payload.suggested_value, 500)}\`\`\``,
+    )
+  }
+  if (payload.source_url) {
+    lines.push(`*Source:* <${payload.source_url}>`)
+  }
+  if (payload.comment) {
+    lines.push(`*Comment:* ${truncate(payload.comment, 800)}`)
+  }
+  if (payload.page_url) {
+    lines.push(`*Flagged from:* <${payload.page_url}|view in app>`)
+  }
+
+  return {
+    text: `🚩 New flag from ${reporter} — ${payload.entity_label}`,
+    blocks: [
+      {
+        type: "header",
+        text: { type: "plain_text", text: `🚩 New flag from ${reporter}` },
+      },
+      {
+        type: "section",
+        text: { type: "mrkdwn", text: lines.join("\n") },
+      },
+      {
+        type: "context",
+        elements: [
+          {
+            type: "mrkdwn",
+            text: `Submitted ${new Date().toISOString()} · ${payload.entity_type}`,
+          },
+        ],
+      },
+    ],
+  }
 }
 
 export async function POST(request: Request) {
@@ -47,7 +110,10 @@ export async function POST(request: Request) {
 
   const entity_slug = asString(raw.entity_slug, 200)
   if (!entity_slug) {
-    return NextResponse.json({ error: "entity_slug is required" }, { status: 400 })
+    return NextResponse.json(
+      { error: "entity_slug is required" },
+      { status: 400 },
+    )
   }
 
   const issue_type = raw.issue_type
@@ -56,35 +122,34 @@ export async function POST(request: Request) {
   }
 
   const comment = asString(raw.comment, 5_000)
-  const submitted_by = asString(raw.submitted_by, 200)
   const suggested_value = asNullableString(raw.suggested_value, 10_000)
-  const evidence_url_raw = asNullableString(raw.evidence_url, 2_000)
 
-  let evidence_url: string | null = null
-  if (evidence_url_raw) {
-    try {
-      const parsed = new URL(evidence_url_raw)
-      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-        return NextResponse.json(
-          { error: "evidence_url must be an http or https URL" },
-          { status: 400 },
-        )
-      }
-      evidence_url = parsed.toString()
-    } catch {
-      return NextResponse.json(
-        { error: "evidence_url is not a valid URL" },
-        { status: 400 },
-      )
-    }
-  }
-
-  // Require at least a comment or a suggested value so we don't get empty reports.
   if (!comment && !suggested_value) {
     return NextResponse.json(
       { error: "Provide a comment or a suggested value" },
       { status: 400 },
     )
+  }
+
+  // Validate the optional evidence URL (source_url).
+  const source_url_raw = asNullableString(raw.source_url, 2_000)
+  let source_url: string | null = null
+  if (source_url_raw) {
+    try {
+      const parsed = new URL(source_url_raw)
+      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+        return NextResponse.json(
+          { error: "source_url must be an http or https URL" },
+          { status: 400 },
+        )
+      }
+      source_url = parsed.toString()
+    } catch {
+      return NextResponse.json(
+        { error: "source_url is not a valid URL" },
+        { status: 400 },
+      )
+    }
   }
 
   const payload: FeedbackPayload = {
@@ -96,24 +161,23 @@ export async function POST(request: Request) {
     issue_type,
     current_value: asNullableString(raw.current_value, 10_000),
     suggested_value,
-    evidence_url,
     comment,
-    submitted_by: submitted_by || "anonymous",
-    source_url: asString(raw.source_url, 2_000),
+    submitted_by: asString(raw.submitted_by, 200) || "anonymous",
+    page_url: asString(raw.page_url, 2_000),
+    source_url,
   }
 
-  const webhookUrl = process.env.GOOGLE_SHEETS_WEBHOOK_URL
-
+  const webhookUrl = process.env.SAULMANAC_FEEDBACK_WEBHOOK_URL
   if (!webhookUrl) {
     console.warn(
-      "[feedback] GOOGLE_SHEETS_WEBHOOK_URL is not set. Logging payload instead.",
+      "[feedback] SAULMANAC_FEEDBACK_WEBHOOK_URL is not set. Logging payload instead.",
       payload,
     )
     return NextResponse.json(
       {
         ok: false,
         error:
-          "Feedback endpoint is not configured. Ask an admin to set GOOGLE_SHEETS_WEBHOOK_URL.",
+          "Feedback endpoint is not configured. Ask an admin to set SAULMANAC_FEEDBACK_WEBHOOK_URL.",
       },
       { status: 503 },
     )
@@ -123,28 +187,24 @@ export async function POST(request: Request) {
     const res = await fetch(webhookUrl, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        ...payload,
-        submitted_at: new Date().toISOString(),
-      }),
-      // Apps Script webhooks can be slow; give them room.
-      signal: AbortSignal.timeout(15_000),
+      body: JSON.stringify(buildSlackMessage(payload)),
+      signal: AbortSignal.timeout(10_000),
     })
 
     if (!res.ok) {
       const text = await res.text().catch(() => "")
-      console.error("[feedback] Sheet webhook failed", res.status, text)
+      console.error("[feedback] Slack webhook failed", res.status, text)
       return NextResponse.json(
-        { ok: false, error: "Sheet webhook rejected the report" },
+        { ok: false, error: "Slack webhook rejected the report" },
         { status: 502 },
       )
     }
 
     return NextResponse.json({ ok: true })
   } catch (error) {
-    console.error("[feedback] Sheet webhook threw", error)
+    console.error("[feedback] Slack webhook threw", error)
     return NextResponse.json(
-      { ok: false, error: "Could not reach the sheet webhook" },
+      { ok: false, error: "Could not reach Slack" },
       { status: 502 },
     )
   }
