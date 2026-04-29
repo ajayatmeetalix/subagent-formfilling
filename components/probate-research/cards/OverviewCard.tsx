@@ -6,7 +6,7 @@ type Props = {
   overview: string
 }
 
-type Chip = { label: string; value: string }
+type Chip = { label: string; value: string; caption?: string }
 
 /**
  * Tail sentences that are boilerplate across every county overview and
@@ -89,13 +89,80 @@ function extractPopulation(overview: string): string | null {
 }
 
 /**
- * Extract the small-estate dollar threshold. Scans sentence-by-sentence
- * and only picks up a dollar figure when the sentence is in a
- * small-estate context — prevents false positives from fee-schedule
- * tiers (e.g. California's "4% of the first $100,000...").
+ * Parse an effective-date phrase into a comparable Date. Handles three
+ * shapes seen in the dataset:
+ *   - "August 15, 2025" → exact day
+ *   - "August 2025"     → first of month
+ *   - "late 2025" / "early 2026" / bare "2025" → quarter-resolved year
+ *
+ * Returns null if no recognizable date is present. Vague phrases resolve
+ * conservatively: "late YYYY" → Dec 1, "mid YYYY" → Jul 1, "early YYYY"
+ * → Feb 1, bare year → Jan 1.
  */
-function extractSmallEstateThreshold(overview: string): string | null {
+function parseEffectiveDate(phrase: string): Date | null {
+  const monthDay = phrase.match(
+    /\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2}),?\s+(\d{4})\b/i,
+  )
+  if (monthDay) {
+    const d = new Date(`${monthDay[1]} ${monthDay[2]}, ${monthDay[3]}`)
+    return isNaN(d.getTime()) ? null : d
+  }
+  const monthYear = phrase.match(
+    /\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{4})\b/i,
+  )
+  if (monthYear) {
+    const d = new Date(`${monthYear[1]} 1, ${monthYear[2]}`)
+    return isNaN(d.getTime()) ? null : d
+  }
+  const vague = phrase.match(/\b(early|mid|late)\s+(\d{4})\b/i)
+  if (vague) {
+    const month = vague[1].toLowerCase() === "early" ? 1 : vague[1].toLowerCase() === "mid" ? 6 : 11
+    const d = new Date(Number.parseInt(vague[2], 10), month, 1)
+    return isNaN(d.getTime()) ? null : d
+  }
+  const year = phrase.match(/\b(20\d{2})\b/)
+  if (year) {
+    const d = new Date(Number.parseInt(year[1], 10), 0, 1)
+    return isNaN(d.getTime()) ? null : d
+  }
+  return null
+}
+
+/** Format a Date back to a short human-readable string for chip captions. */
+function formatEffectiveDate(d: Date): string {
+  const month = d.toLocaleString("en-US", { month: "short" })
+  // If the parsed date landed on the 1st, the source phrase was likely
+  // month/year-only — drop the day for readability ("Aug 2025" not
+  // "Aug 1, 2025"). The Aug 15, 2025 case still renders fully.
+  if (d.getDate() === 1) return `${month} ${d.getFullYear()}`
+  return `${month} ${d.getDate()}, ${d.getFullYear()}`
+}
+
+type ThresholdChip = { value: string; caption?: string }
+
+/**
+ * Extract the small-estate dollar threshold, accounting for transitional
+ * statutory increases that ship in the prose. Scans sentence-by-sentence
+ * inside small-estate context, then resolves three shapes:
+ *
+ *   1. "valued at $X" with no transition → emit $X.
+ *
+ *   2. "valued at $X (increasing to $Y for decedents dying on or after
+ *       <date>)" — the Illinois SB 1881 pattern. Compares <date> to
+ *       today: if past, emit $Y with an "Effective <date>" caption; if
+ *       future, emit $X with a "Increases to $Y on <date>" caption.
+ *
+ *   3. "have increased to $Y" past-tense (Arizona / Nevada pattern) —
+ *       always emit $Y, with an "Effective <phrase>" caption when an
+ *       effective phrase like "as of late 2025" is present.
+ *
+ * The sentence-context guard is preserved to avoid false positives from
+ * fee-schedule tiers (e.g. California's "4% of the first $100,000...").
+ */
+function extractSmallEstateThreshold(overview: string): ThresholdChip | null {
   const sentences = overview.split(/(?<=[.!?])\s+/)
+  const today = new Date()
+
   for (const s of sentences) {
     if (
       !/(small estate|summary distribution|affidavit procedure|excluding real estate|\bthreshold\b)/i.test(
@@ -104,8 +171,61 @@ function extractSmallEstateThreshold(overview: string): string | null {
     ) {
       continue
     }
-    const d = s.match(/\$[\d,]+(?:\.\d+)?/)
-    if (d) return d[0]
+
+    const dollars = Array.from(s.matchAll(/\$[\d,]+(?:\.\d+)?/g))
+    if (dollars.length === 0) continue
+
+    // Past-tense "have increased to $Y" — already in effect.
+    const pastTense = s.match(
+      /\b(?:have\s+)?(?:been\s+)?increased\s+to\s+(\$[\d,]+(?:\.\d+)?)/i,
+    )
+    if (pastTense) {
+      // Look for an "as of …" / "effective …" phrase.
+      const effPhrase = s.match(
+        /(?:as of|effective(?:\s+as\s+of)?|beginning|starting)\s+([^.,;()]{1,40})/i,
+      )
+      const effDate = effPhrase ? parseEffectiveDate(effPhrase[1]) : null
+      return {
+        value: pastTense[1],
+        caption: effDate ? `Effective ${formatEffectiveDate(effDate)}` : undefined,
+      }
+    }
+
+    // Future-tense "increasing to $Y [for decedents dying] on or after <date>".
+    const futureTense = s.match(
+      /\bincreasing\s+to\s+(\$[\d,]+(?:\.\d+)?)([^)]*)/i,
+    )
+    if (futureTense) {
+      const newValue = futureTense[1]
+      const tail = futureTense[2] ?? ""
+      const effDate = parseEffectiveDate(tail)
+      // First non-future dollar figure is the current ("pre-increase") value.
+      const currentValue =
+        dollars.find((m) => (m.index ?? 0) < (futureTense.index ?? 0))?.[0] ?? null
+
+      if (effDate && effDate <= today) {
+        return {
+          value: newValue,
+          caption: `Effective ${formatEffectiveDate(effDate)}`,
+        }
+      }
+      if (currentValue) {
+        return {
+          value: currentValue,
+          caption: effDate
+            ? `Increases to ${newValue} on ${formatEffectiveDate(effDate)}`
+            : `Increases to ${newValue}`,
+        }
+      }
+      // No clearly-distinct current value present — surface the new one.
+      return {
+        value: newValue,
+        caption: effDate ? `Effective ${formatEffectiveDate(effDate)}` : undefined,
+      }
+    }
+
+    // No transition language — first dollar figure is the threshold.
+    return { value: dollars[0][0] }
   }
   return null
 }
@@ -146,7 +266,7 @@ function parseOverview(overview: string): {
   const pop = extractPopulation(overview)
   if (pop) chips.push({ label: "Population", value: pop })
   const se = extractSmallEstateThreshold(overview)
-  if (se) chips.push({ label: "Small Estate", value: se })
+  if (se) chips.push({ label: "Small Estate", value: se.value, caption: se.caption })
   const fee = extractStatutoryFee(overview)
   if (fee) chips.push({ label: "Statutory Fee", value: fee })
 
@@ -205,6 +325,11 @@ export function OverviewCard({ overview }: Props) {
               <dd className="mt-1 text-[17px] font-semibold text-foreground leading-tight tracking-tight tabular-nums">
                 {c.value}
               </dd>
+              {c.caption && (
+                <p className="mt-1 text-[11px] leading-snug text-muted-foreground">
+                  {c.caption}
+                </p>
+              )}
             </div>
           ))}
         </dl>
