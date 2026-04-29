@@ -345,11 +345,12 @@ export function ResearchFilters({
           </Select.Root>
         )}
 
-        {/* Active filter chips */}
+        {/* Active filter chips — only renders chips for filters that
+            don't already have a dedicated control in this filter bar
+            (e.g. the search query). State and Category are deliberately
+            excluded because they're owned by their own dropdowns. */}
         <ActiveFilterChips
           q={q}
-          stateValue={stateValue}
-          tab={tab}
           setParams={setParams}
           setLocalSearch={setLocalSearch}
         />
@@ -405,14 +406,10 @@ function TabButton({
 
 function ActiveFilterChips({
   q,
-  stateValue,
-  tab,
   setParams,
   setLocalSearch,
 }: {
   q: string
-  stateValue: string
-  tab: "jurisdictions" | "institutions"
   setParams: (updates: Record<string, string | null>) => void
   setLocalSearch: (v: string) => void
 }) {
@@ -428,16 +425,11 @@ function ActiveFilterChips({
       },
     })
   }
-  if (tab === "jurisdictions" && stateValue) {
-    chips.push({
-      key: "state",
-      label: `State: ${slugToDisplayName(stateValue)}`,
-      onRemove: () => setParams({ state: null, county: null }),
-    })
-  }
-  // Category is intentionally not surfaced as an active-filter chip —
-  // it is already represented by the dedicated category dropdown in the
-  // filter bar, so adding a chip here would duplicate the same signal.
+  // State and Category are intentionally not surfaced as active-filter
+  // chips — both are already represented by their dedicated dropdowns
+  // in the filter bar, so adding a chip here would duplicate the same
+  // signal (and previously caused the Arizona filter to render twice
+  // on the Jurisdictions tab).
 
   if (chips.length === 0) return null
 
