@@ -65,6 +65,164 @@ function normalizeBody(text: string): string {
 }
 
 /**
+ * Tokens that signal the start of sentence prose (used to detect where an
+ * inline step title ends and the body begins). Curated to legal/procedural
+ * register; does not include tokens common inside a title chain.
+ */
+const SENTENCE_STARTERS = new Set([
+  "After",
+  "Once",
+  "When",
+  "Before",
+  "If",
+  "All",
+  "The",
+  "This",
+  "These",
+  "Those",
+  "Following",
+  "Upon",
+  "Within",
+  "Each",
+  "Both",
+  "Either",
+  "Neither",
+  "Throughout",
+  "During",
+  "Whenever",
+  "While",
+  "As",
+  "Since",
+  "Until",
+  "Where",
+  "Whether",
+  "Although",
+  "Though",
+  "Because",
+  "Unless",
+  "However",
+])
+
+/** Lowercase connector tokens that can sit between TitleCase words. */
+const TITLE_CONNECTORS = new Set([
+  "of",
+  "the",
+  "to",
+  "a",
+  "an",
+  "and",
+  "or",
+  "with",
+  "for",
+  "in",
+  "on",
+  "by",
+  "from",
+])
+
+/**
+ * Extract a step title from the first paragraph of an inline-step body. The
+ * detector walks left-to-right after a TitleCase prev-token, looking for one
+ * of three break signals: (a) a label-style chain ending in ":" within 60
+ * chars, (b) a known sentence-starter word, or (c) a TitleCase + connector
+ * pattern that signals a noun-phrase bullet. Rule (c) requires the title to
+ * already be ≥3 words so it doesn't fire mid-title (e.g. "Notice to" inside
+ * "Publish Notice to Creditors").
+ */
+function extractStepTitle(paragraph: string): {
+  title?: string
+  body: string
+} {
+  const tokens = paragraph.match(/\S+/g) ?? []
+  if (tokens.length < 4) return { body: paragraph }
+
+  // Resolve each token's char position so we can slice cleanly.
+  const positions: number[] = []
+  let cursor = 0
+  for (const t of tokens) {
+    const idx = paragraph.indexOf(t, cursor)
+    positions.push(idx)
+    cursor = idx + t.length
+  }
+
+  for (let i = 1; i < tokens.length - 1; i++) {
+    const prev = tokens[i - 1].replace(/[.,;:!?]+$/, "")
+    const curr = tokens[i].replace(/[.,;:!?]+$/, "")
+    const next = tokens[i + 1]?.replace(/[.,;:!?]+$/, "")
+
+    // Title must end with a TitleCase word (Capital + ≥1 lowercase).
+    if (!/^[A-Z][a-z'’]+$/.test(prev)) continue
+
+    const remaining = paragraph.slice(positions[i])
+
+    // Rule (a): TitleCase label chain ending in `:` of length ≤60.
+    const labelMatch = remaining.match(
+      /^([A-Z][A-Za-z'’]*(?:\s+(?:[A-Z][A-Za-z'’]*|of|the|to|a|an|and|or|with|for|in|on|by|&|\/|-)){0,6}(?:\s*\([^)]+\))?):\s/,
+    )
+    if (labelMatch && labelMatch[1].length <= 60) {
+      return cutAt(paragraph, positions[i])
+    }
+
+    // Rule (b): curr is a known sentence-starter word.
+    if (SENTENCE_STARTERS.has(curr)) {
+      return cutAt(paragraph, positions[i])
+    }
+
+    // Rule (c): curr is TitleCase, next is a connector (signals a noun-
+    // phrase bullet starting here). Gated to i ≥ 3 so it doesn't fire
+    // mid-title for connectors like "Notice to" or "Type of".
+    if (
+      i >= 3 &&
+      /^[A-Z][a-z'’]+$/.test(curr) &&
+      next &&
+      TITLE_CONNECTORS.has(next.toLowerCase())
+    ) {
+      return cutAt(paragraph, positions[i])
+    }
+  }
+
+  return { body: paragraph }
+}
+
+function cutAt(
+  paragraph: string,
+  splitAt: number,
+): { title?: string; body: string } {
+  const title = paragraph
+    .slice(0, splitAt)
+    .trim()
+    .replace(/[,;:]+$/, "")
+  const body = paragraph.slice(splitAt).trim()
+  if (title.length < 5 || title.length > 80) return { body: paragraph }
+  return { title, body }
+}
+
+/**
+ * Apply title extraction to an inline-step body that has already been
+ * normalized into paragraphs. Only the first paragraph is examined (the
+ * title can never span a paragraph break by construction).
+ */
+function splitTitleAndBody(normalizedBody: string): {
+  title?: string
+  body: string
+} {
+  const paragraphs = normalizedBody
+    .split(/\n{2,}/)
+    .map((p) => p.trim())
+    .filter(Boolean)
+  if (paragraphs.length === 0) return { body: "" }
+
+  const { title, body: firstBody } = extractStepTitle(paragraphs[0])
+  if (title) {
+    paragraphs[0] = firstBody
+  }
+  return {
+    title,
+    body: paragraphs.filter(Boolean).join("\n\n"),
+  }
+}
+
+/**
  * Some counties (≈30 in the dataset) ship the entire filing flow in a single
  * record where `detail` contains inline "Step 1: … Step 2: …" markers. Most
  * other counties ship one record per step. This unifies both shapes.
@@ -86,17 +244,22 @@ function parseFilingSteps(items: CountyFilingStep[]): {
           i + 1 < matches.length
             ? (matches[i + 1].index ?? detail.length)
             : detail.length
+        const normalized = normalizeBody(detail.slice(start, end))
+        const { title, body } = splitTitleAndBody(normalized)
         return {
           number: Number.parseInt(m[1], 10),
-          body: normalizeBody(detail.slice(start, end)),
+          title,
+          body,
         }
       })
       return { outerTitle: only.step?.trim() || undefined, steps }
     }
 
+    const normalized = normalizeBody(detail)
+    const { title, body } = splitTitleAndBody(normalized)
     return {
       outerTitle: only.step?.trim() || undefined,
-      steps: [{ number: 1, body: normalizeBody(detail) }],
+      steps: [{ number: 1, title, body }],
     }
   }
 
