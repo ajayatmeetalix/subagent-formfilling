@@ -332,7 +332,7 @@
   h6 {
     font-family: var(--font-serif);
     font-weight: 400;
-    color: var(--alix-ink);
+    color: inherit;
     text-wrap: balance;
   }
   h1 {
