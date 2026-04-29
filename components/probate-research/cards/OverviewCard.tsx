@@ -141,27 +141,57 @@ function formatEffectiveDate(d: Date): string {
 type ThresholdChip = { value: string; caption?: string }
 
 /**
+ * Find the first parseable effective-date phrase in a sentence. Recognizes
+ * six lead-ins seen in the dataset: "effective", "effective as of",
+ * "as of", "on or after", "starting", "beginning". The phrase window is
+ * capped at 50 chars and stops at clause boundaries (`. ; ( )`). Commas
+ * are deliberately allowed inside the window so "Month Day, Year" forms
+ * (e.g. "August 15, 2025") survive intact — `parseEffectiveDate` itself
+ * requires a year, so capturing extra trailing prose is harmless.
+ */
+function findEffectiveDate(s: string): Date | null {
+  const re =
+    /\b(?:effective(?:\s+as\s+of)?|as\s+of|on\s+or\s+after|starting|beginning)\s+([^.;()]{1,50})/gi
+  for (const m of s.matchAll(re)) {
+    const d = parseEffectiveDate(m[1])
+    if (d) return d
+  }
+  return null
+}
+
+/**
  * Extract the small-estate dollar threshold, accounting for transitional
  * statutory increases that ship in the prose. Scans sentence-by-sentence
- * inside small-estate context, then resolves three shapes:
+ * inside small-estate context, then resolves the six observed patterns
+ * via a single transition-aware decision tree:
  *
- *   1. "valued at $X" with no transition → emit $X.
+ *   • Transition verb present + a dollar BEFORE it (Case A — Illinois
+ *     SB 1881, Alabama "$X or less ... effective <date> ... increases to
+ *     $Y", or "$X (or up to $Y under … effective <date>)"):
+ *       past <date>  → emit $Y, "Effective <date>"
+ *       future <date>→ emit $X, "Increases to $Y on <date>"
  *
- *   2. "valued at $X (increasing to $Y for decedents dying on or after
- *       <date>)" — the Illinois SB 1881 pattern. Compares <date> to
- *       today: if past, emit $Y with an "Effective <date>" caption; if
- *       future, emit $X with a "Increases to $Y on <date>" caption.
+ *   • Transition verb present + NO dollar before it (Case B — Apache AZ,
+ *     Cherokee SC, Tuscaloosa AL: "as of <date>, … (has) increased to
+ *     $Y"): emit $Y with "Effective <date>" caption.
  *
- *   3. "have increased to $Y" past-tense (Arizona / Nevada pattern) —
- *       always emit $Y, with an "Effective <phrase>" caption when an
- *       effective phrase like "as of late 2025" is present.
+ *   • No transition verb (Case C — Coles IL, Clay AL, Perry AL, Marshall
+ *     AL, Lee AL, etc.: "$X or less (effective <date>)" or "as of
+ *     <date>, … $X"): emit first $X with an "Effective <date>" caption
+ *     when any effective-date phrase is found in the same sentence.
  *
- * The sentence-context guard is preserved to avoid false positives from
- * fee-schedule tiers (e.g. California's "4% of the first $100,000...").
+ * The sentence-context guard prevents false positives from fee-schedule
+ * tiers (e.g. California's "4% of the first $100,000...").
  */
 function extractSmallEstateThreshold(overview: string): ThresholdChip | null {
   const sentences = overview.split(/(?<=[.!?])\s+/)
   const today = new Date()
+
+  // Verbs that flag a statutory transition with a target dollar figure.
+  // Allow an optional "approximately" / "~" qualifier between the verb and
+  // the dollar (Alabama prose uses "increases to approximately $47,000").
+  const transitionRe =
+    /\b(?:(?:increasing|increases|increased|raised)\s+to\s+(?:approximately\s+)?~?(\$[\d,]+(?:\.\d+)?)|or\s+up\s+to\s+~?(\$[\d,]+(?:\.\d+)?))/i
 
   for (const s of sentences) {
     if (
@@ -175,57 +205,49 @@ function extractSmallEstateThreshold(overview: string): ThresholdChip | null {
     const dollars = Array.from(s.matchAll(/\$[\d,]+(?:\.\d+)?/g))
     if (dollars.length === 0) continue
 
-    // Past-tense "have increased to $Y" — already in effect.
-    const pastTense = s.match(
-      /\b(?:have\s+)?(?:been\s+)?increased\s+to\s+(\$[\d,]+(?:\.\d+)?)/i,
-    )
-    if (pastTense) {
-      // Look for an "as of …" / "effective …" phrase.
-      const effPhrase = s.match(
-        /(?:as of|effective(?:\s+as\s+of)?|beginning|starting)\s+([^.,;()]{1,40})/i,
-      )
-      const effDate = effPhrase ? parseEffectiveDate(effPhrase[1]) : null
-      return {
-        value: pastTense[1],
-        caption: effDate ? `Effective ${formatEffectiveDate(effDate)}` : undefined,
+    const trans = s.match(transitionRe)
+    const effDate = findEffectiveDate(s)
+
+    if (trans) {
+      const newValue = trans[1] ?? trans[2]
+      const verbIdx = trans.index ?? 0
+      // The "current" value is the last dollar figure that appears before
+      // the transition verb (if any). For "as of <date> ... increased to
+      // $Y" sentences, there is no preceding dollar.
+      let preDollar: RegExpMatchArray | undefined
+      for (const d of dollars) {
+        if ((d.index ?? 0) < verbIdx) preDollar = d
       }
-    }
 
-    // Future-tense "increasing to $Y [for decedents dying] on or after <date>".
-    const futureTense = s.match(
-      /\bincreasing\s+to\s+(\$[\d,]+(?:\.\d+)?)([^)]*)/i,
-    )
-    if (futureTense) {
-      const newValue = futureTense[1]
-      const tail = futureTense[2] ?? ""
-      const effDate = parseEffectiveDate(tail)
-      // First non-future dollar figure is the current ("pre-increase") value.
-      const currentValue =
-        dollars.find((m) => (m.index ?? 0) < (futureTense.index ?? 0))?.[0] ?? null
-
-      if (effDate && effDate <= today) {
-        return {
-          value: newValue,
-          caption: `Effective ${formatEffectiveDate(effDate)}`,
+      if (preDollar) {
+        // Case A: $X ... <verb> $Y
+        if (effDate && effDate <= today) {
+          return {
+            value: newValue,
+            caption: `Effective ${formatEffectiveDate(effDate)}`,
+          }
         }
-      }
-      if (currentValue) {
         return {
-          value: currentValue,
+          value: preDollar[0],
           caption: effDate
             ? `Increases to ${newValue} on ${formatEffectiveDate(effDate)}`
             : `Increases to ${newValue}`,
         }
       }
-      // No clearly-distinct current value present — surface the new one.
+
+      // Case B: only "<verb> $Y" with no preceding dollar.
       return {
         value: newValue,
         caption: effDate ? `Effective ${formatEffectiveDate(effDate)}` : undefined,
       }
     }
 
-    // No transition language — first dollar figure is the threshold.
-    return { value: dollars[0][0] }
+    // Case C: no transition verb — first dollar is the threshold; attach
+    // the effective-date caption when the prose carries one.
+    return {
+      value: dollars[0][0],
+      caption: effDate ? `Effective ${formatEffectiveDate(effDate)}` : undefined,
+    }
   }
   return null
 }
