@@ -233,11 +233,18 @@ function extractSmallEstateThreshold(overview: string): ThresholdChip | null {
   const sentences = overview.split(/(?<=[.!?])\s+/)
   const today = new Date()
 
+  // Strict thousands-separated dollar pattern. Refusing arbitrary
+  // [\d,]+ runs prevents trailing punctuation commas from being slurped
+  // into the match (e.g. "$47,000, which" → "$47,000" not "$47,000,").
+  const DOLLAR = "\\$\\d{1,3}(?:,\\d{3})*(?:\\.\\d+)?"
+
   // Verbs that flag a statutory transition with a target dollar figure.
   // Allow an optional "approximately" / "~" qualifier between the verb and
   // the dollar (Alabama prose uses "increases to approximately $47,000").
-  const transitionRe =
-    /\b(?:(?:increasing|increases|increased|raised)\s+to\s+(?:approximately\s+)?~?(\$[\d,]+(?:\.\d+)?)|or\s+up\s+to\s+~?(\$[\d,]+(?:\.\d+)?))/i
+  const transitionRe = new RegExp(
+    `\\b(?:(?:increasing|increases|increased|raised)\\s+to\\s+(?:approximately\\s+)?~?(${DOLLAR})|or\\s+up\\s+to\\s+~?(${DOLLAR}))`,
+    "i",
+  )
 
   for (const s of sentences) {
     if (
@@ -248,7 +255,7 @@ function extractSmallEstateThreshold(overview: string): ThresholdChip | null {
       continue
     }
 
-    const dollars = Array.from(s.matchAll(/\$[\d,]+(?:\.\d+)?/g))
+    const dollars = Array.from(s.matchAll(new RegExp(DOLLAR, "g")))
     if (dollars.length === 0) continue
 
     const trans = s.match(transitionRe)
