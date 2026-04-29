@@ -1,3 +1,5 @@
+import { OpenRouter } from "@openrouter/sdk"
+
 export interface FlagPayload {
   entityId: string
   entityName: string
@@ -12,115 +14,126 @@ export interface FlagPayload {
   messageTs?: string
 }
 
-interface ParsedFindings {
+export interface ResearchFinding {
   finding: string
   correctValue: string
   source: string
-  confidence: string
+  confidence: "High" | "Medium" | "Low"
   summary: string
+  isCorrect: boolean
 }
 
-const DEFAULT_FIELD_VALUE = "Not found"
+const researchSchema = {
+  type: "object",
+  properties: {
+    finding: {
+      type: "string",
+      description: "What the research found about this specific field",
+    },
+    correctValue: {
+      type: "string",
+      description:
+        "The correct current value. If the existing value is already correct, repeat it here.",
+    },
+    source: {
+      type: "string",
+      description:
+        "Full URL of the primary source used to verify this information",
+    },
+    confidence: {
+      type: "string",
+      enum: ["High", "Medium", "Low"],
+      description: "Confidence level in the finding based on source quality",
+    },
+    summary: {
+      type: "string",
+      description:
+        "1-2 sentences explaining what was found and whether the current value needs updating",
+    },
+    isCorrect: {
+      type: "boolean",
+      description:
+        "True if the current value in the system is already correct. False if it needs updating.",
+    },
+  },
+  required: [
+    "finding",
+    "correctValue",
+    "source",
+    "confidence",
+    "summary",
+    "isCorrect",
+  ],
+  additionalProperties: false,
+} as const
+
+const systemPrompt = `You are a legal data researcher for an estate settlement platform called Alix.
+Your job is to verify and correct data in a knowledge base called SAUL-Manac
+which contains information about financial institutions and probate jurisdictions.
+
+When given a flagged record, use web search to find the correct current information.
+Always prefer official sources: company websites for institutions, .gov or official
+court sites for jurisdictions.
+
+You must respond with valid JSON only. Do not include any text outside the JSON object.`
 
 function buildResearchPrompt(payload: FlagPayload): string {
-  const {
-    entityName,
-    entityId,
-    category,
-    fieldName,
-    currentValue,
-    comment,
-    recordType,
-  } = payload
+  if (payload.recordType === "institution") {
+    return `A user flagged this record in our estate settlement knowledge base:
 
-  const safeCurrentValue = currentValue ?? "(none)"
-  const safeCategory = category ?? "(none)"
+Entity: ${payload.entityName} (${payload.entityId})
+Category: ${payload.category ?? "Unknown"}
+Field flagged: ${payload.fieldName}
+Current value in our system: ${payload.currentValue ?? "Not recorded"}
+User comment: ${payload.comment}
 
-  if (recordType === "institution") {
-    return `You are a legal data researcher for an estate settlement platform.
+Search the web for the correct current value of ${payload.entityName}'s
+${payload.fieldName} as it relates to estate settlement or death claims processing.
 
-A user flagged this record in our knowledge base:
-
-Entity: ${entityName} (${entityId})
-Category: ${safeCategory}
-Field flagged: ${fieldName}
-Current value in our system: ${safeCurrentValue}
-User's comment: ${comment}
-
-Please research the correct current information for ${entityName}'s ${fieldName}
-as it relates to estate settlement or death claims processing.
-
-Respond in this exact format and nothing else:
-FINDING: [what you found]
-CORRECT_VALUE: [the correct current value, or "Confirmed correct" if current value is right]
-SOURCE: [URL of your source]
-CONFIDENCE: [High / Medium / Low]
-SUMMARY: [1-2 sentence explanation]`
+Return a JSON object matching the required schema.
+Set isCorrect to true only if the current value is confirmed accurate.
+Set isCorrect to false if the value needs updating or could not be confirmed.`
   }
 
-  return `You are a legal data researcher for an estate settlement platform.
+  return `A user flagged this probate rule in our legal knowledge base:
 
-A user flagged this probate rule in our legal knowledge base:
+Jurisdiction: ${payload.entityName}
+Field flagged: ${payload.fieldName}
+Current value in our system: ${payload.currentValue ?? "Not recorded"}
+User comment: ${payload.comment}
 
-Jurisdiction: ${entityName}
-Field flagged: ${fieldName}
-Current value in our system: ${safeCurrentValue}
-User's comment: ${comment}
+Search the web for the correct current value of this probate rule.
+Prefer official state statutes, legislature websites, or official court sites.
 
-Please research the correct current value for this probate rule.
-Use official state statutes or court websites where possible.
-
-Respond in this exact format and nothing else:
-FINDING: [what you found]
-CORRECT_VALUE: [the correct current value, or "Confirmed correct" if current value is right]
-SOURCE: [URL of your source — prefer .gov or official court sites]
-CONFIDENCE: [High / Medium / Low]
-SUMMARY: [1-2 sentence explanation]`
+Return a JSON object matching the required schema.
+Set isCorrect to true only if the current value is confirmed accurate.
+Set isCorrect to false if the value needs updating or could not be confirmed.`
 }
 
-function parseFindings(text: string): ParsedFindings {
-  const result: ParsedFindings = {
-    finding: DEFAULT_FIELD_VALUE,
-    correctValue: DEFAULT_FIELD_VALUE,
-    source: DEFAULT_FIELD_VALUE,
-    confidence: DEFAULT_FIELD_VALUE,
-    summary: DEFAULT_FIELD_VALUE,
+// Coerces the SDK's `string | Array<ContentItem> | any | null` content shape
+// into plain text we can JSON.parse. Concatenates text parts when given an
+// array of content items.
+function extractText(
+  content: string | Array<unknown> | null | undefined | unknown,
+): string {
+  if (typeof content === "string") return content
+  if (Array.isArray(content)) {
+    return content
+      .map((part) => {
+        if (typeof part === "string") return part
+        if (
+          part &&
+          typeof part === "object" &&
+          "text" in (part as Record<string, unknown>) &&
+          typeof (part as { text: unknown }).text === "string"
+        ) {
+          return (part as { text: string }).text
+        }
+        return ""
+      })
+      .join("")
   }
-
-  const lines = text.split(/\r?\n/)
-  for (const rawLine of lines) {
-    const line = rawLine.trim()
-    if (!line) continue
-
-    const colonIdx = line.indexOf(":")
-    if (colonIdx === -1) continue
-
-    const key = line.slice(0, colonIdx).trim().toUpperCase()
-    const value = line.slice(colonIdx + 1).trim()
-    if (!value) continue
-
-    switch (key) {
-      case "FINDING":
-        result.finding = value
-        break
-      case "CORRECT_VALUE":
-        result.correctValue = value
-        break
-      case "SOURCE":
-        result.source = value
-        break
-      case "CONFIDENCE":
-        result.confidence = value
-        break
-      case "SUMMARY":
-        result.summary = value
-        break
-      default:
-        break
-    }
-  }
-
-  return result
+  return ""
 }
 
 async function postSlackThreadReply(
@@ -177,79 +190,52 @@ async function postErrorReply(messageTs: string): Promise<void> {
   ])
 }
 
-export async function researchFlag(payload: FlagPayload): Promise<void> {
-  const { messageTs } = payload
-
-  if (!messageTs) {
-    console.warn(
-      "[researchFlag] Missing messageTs — skipping thread reply",
-      payload.entityId,
-    )
-    return
-  }
-
-  const apiKey = process.env.GEMINI_API_KEY
-  if (!apiKey) {
-    console.error("[researchFlag] GEMINI_API_KEY is not set")
-    await postErrorReply(messageTs)
-    return
-  }
-
-  const researchPrompt = buildResearchPrompt(payload)
-
-  let parsed: ParsedFindings
-  try {
-    const geminiRes = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: researchPrompt }] }],
-          tools: [{ google_search: {} }],
-        }),
+function buildConfirmedBlocks(
+  payload: FlagPayload,
+  finding: ResearchFinding,
+  modelUsed: string,
+): unknown[] {
+  return [
+    {
+      type: "section",
+      text: { type: "mrkdwn", text: "🤖 *Research Agent findings*" },
+    },
+    {
+      type: "section",
+      text: {
+        type: "mrkdwn",
+        text: `✅ *Current value confirmed correct*\n\`${payload.currentValue ?? "(none)"}\``,
       },
-    )
+    },
+    {
+      type: "section",
+      text: {
+        type: "mrkdwn",
+        text: `*Source:* <${finding.source}|${finding.source}>`,
+      },
+    },
+    {
+      type: "section",
+      text: { type: "mrkdwn", text: `*Summary:* ${finding.summary}` },
+    },
+    {
+      type: "context",
+      elements: [
+        {
+          type: "mrkdwn",
+          text: `_Confidence: ${finding.confidence} · ${modelUsed} · ${new Date().toISOString()}_`,
+        },
+      ],
+    },
+  ]
+}
 
-    if (!geminiRes.ok) {
-      const errText = await geminiRes.text().catch(() => "")
-      console.error(
-        "[researchFlag] Gemini HTTP error",
-        geminiRes.status,
-        errText,
-      )
-      await postErrorReply(messageTs)
-      return
-    }
-
-    const geminiData = (await geminiRes.json().catch(() => null)) as
-      | {
-          candidates?: Array<{
-            content?: { parts?: Array<{ text?: string }> }
-          }>
-        }
-      | null
-
-    const text = geminiData?.candidates?.[0]?.content?.parts?.[0]?.text
-    if (!text || typeof text !== "string") {
-      console.error(
-        "[researchFlag] Gemini response missing text",
-        JSON.stringify(geminiData)?.slice(0, 500),
-      )
-      await postErrorReply(messageTs)
-      return
-    }
-
-    parsed = parseFindings(text)
-  } catch (err) {
-    console.error("[researchFlag] Gemini call threw", err)
-    await postErrorReply(messageTs)
-    return
-  }
-
-  const currentValueDisplay = payload.currentValue ?? "(none)"
-
-  const blocks = [
+function buildUpdateBlocks(
+  payload: FlagPayload,
+  finding: ResearchFinding,
+  modelUsed: string,
+): unknown[] {
+  return [
     {
       type: "section",
       text: { type: "mrkdwn", text: "🤖 *Research Agent findings*" },
@@ -257,33 +243,162 @@ export async function researchFlag(payload: FlagPayload): Promise<void> {
     {
       type: "section",
       fields: [
-        { type: "mrkdwn", text: `*Current value:*\n${currentValueDisplay}` },
-        { type: "mrkdwn", text: `*Confidence:*\n${parsed.confidence}` },
-        { type: "mrkdwn", text: `*Finding:*\n${parsed.finding}` },
-        { type: "mrkdwn", text: `*Correct value:*\n${parsed.correctValue}` },
+        {
+          type: "mrkdwn",
+          text: `*Current value:*\n\`${payload.currentValue ?? "_Not recorded_"}\``,
+        },
+        { type: "mrkdwn", text: `*Confidence:*\n${finding.confidence}` },
+        { type: "mrkdwn", text: `*Finding:*\n${finding.finding}` },
+        {
+          type: "mrkdwn",
+          text: `*Suggested value:*\n\`${finding.correctValue}\``,
+        },
       ],
     },
     {
       type: "section",
       text: {
         type: "mrkdwn",
-        text: `*Source:* <${parsed.source}|${parsed.source}>`,
+        text: `*Source:* <${finding.source}|${finding.source}>`,
       },
     },
     {
       type: "section",
-      text: { type: "mrkdwn", text: `*Summary:* ${parsed.summary}` },
+      text: { type: "mrkdwn", text: `*Summary:* ${finding.summary}` },
     },
     {
       type: "context",
       elements: [
         {
           type: "mrkdwn",
-          text: `_Researched by Gemini 2.0 Flash · ${new Date().toISOString()}_`,
+          text: `_Confidence: ${finding.confidence} · ${modelUsed} · ${new Date().toISOString()}_`,
         },
       ],
     },
   ]
+}
 
-  await postSlackThreadReply(messageTs, blocks)
+export async function researchFlag(payload: FlagPayload): Promise<void> {
+  // This function must never throw — wrap everything.
+  try {
+    const { messageTs } = payload
+
+    if (!messageTs) {
+      console.warn(
+        "[researchFlag] Missing messageTs — skipping research and thread reply",
+        payload.entityId,
+      )
+      return
+    }
+
+    const apiKey = process.env.OPENROUTER_API_KEY
+    if (!apiKey) {
+      console.error("[researchFlag] OPENROUTER_API_KEY is not set")
+      await postErrorReply(messageTs)
+      return
+    }
+
+    const openrouter = new OpenRouter({
+      apiKey,
+      // SDK turns these into HTTP-Referer / X-Title headers, which is what
+      // OpenRouter's marketplace ranks apps by.
+      httpReferer: "https://saulmanac.vercel.app",
+      appTitle: "SaulManac Research Agent",
+    })
+
+    let completion
+    try {
+      completion = await openrouter.chat.send({
+        chatRequest: {
+          // Passing a `models` array makes OpenRouter automatically fall back
+          // through the list if the first one is unavailable or rate-limited.
+          models: ["anthropic/claude-3.5-sonnet", "openai/gpt-4o"],
+          messages: [
+            { role: "system", content: systemPrompt },
+            { role: "user", content: buildResearchPrompt(payload) },
+          ],
+          // Web search is exposed through the SDK as a plugin, not as a tool.
+          // The legacy spec's `tools: [{ type: 'openrouter:web_search' }]`
+          // is converted server-side to this same plugin entry.
+          plugins: [{ id: "web", maxResults: 5 }],
+          responseFormat: {
+            type: "json_schema",
+            jsonSchema: {
+              name: "ResearchFinding",
+              strict: true,
+              schema: researchSchema,
+            },
+          },
+          maxTokens: 1000,
+          stream: false,
+        },
+      })
+    } catch (err) {
+      console.error("[researchFlag] OpenRouter SDK threw", err)
+      await postErrorReply(messageTs)
+      return
+    }
+
+    // Streaming wasn't requested, so this is always a ChatResult — but the
+    // SDK's union return type makes TS pessimistic, so guard defensively.
+    if (
+      !completion ||
+      typeof completion !== "object" ||
+      !("choices" in completion)
+    ) {
+      console.error(
+        "[researchFlag] OpenRouter returned unexpected response shape",
+        completion,
+      )
+      await postErrorReply(messageTs)
+      return
+    }
+
+    const modelUsed =
+      (completion as { model?: string }).model ?? "unknown model"
+    const choices = (completion as { choices?: Array<{ message?: { content?: unknown } }> })
+      .choices
+    const raw = extractText(choices?.[0]?.message?.content)
+
+    if (!raw) {
+      console.error(
+        "[researchFlag] Empty response content from OpenRouter",
+        JSON.stringify(completion).slice(0, 1000),
+      )
+      await postErrorReply(messageTs)
+      return
+    }
+
+    let finding: ResearchFinding
+    try {
+      finding = JSON.parse(raw) as ResearchFinding
+    } catch (err) {
+      console.error(
+        "[researchFlag] Failed to JSON.parse model response",
+        err,
+        raw.slice(0, 1000),
+      )
+      await postErrorReply(messageTs)
+      return
+    }
+
+    const blocks = finding.isCorrect
+      ? buildConfirmedBlocks(payload, finding, modelUsed)
+      : buildUpdateBlocks(payload, finding, modelUsed)
+
+    await postSlackThreadReply(messageTs, blocks)
+  } catch (err) {
+    // Last-resort net so the function never throws into `after()`.
+    console.error("[researchFlag] Unhandled error", err)
+    if (payload.messageTs) {
+      try {
+        await postErrorReply(payload.messageTs)
+      } catch (postErr) {
+        console.error(
+          "[researchFlag] Error reply also failed",
+          postErr,
+        )
+      }
+    }
+  }
 }
