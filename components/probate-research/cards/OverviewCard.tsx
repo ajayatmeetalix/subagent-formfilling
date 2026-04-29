@@ -89,11 +89,21 @@ function extractPopulation(overview: string): string | null {
 }
 
 /**
- * Parse an effective-date phrase into a comparable Date. Handles three
+ * Match either a full or abbreviated English month name (with optional
+ * trailing period). The longer alternates (e.g. "September") are listed
+ * before their abbreviations so the engine prefers the longer match when
+ * both are present in the source string.
+ */
+const MONTH_PATTERN =
+  "(?:January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept|Sep|Oct|Nov|Dec)"
+
+/**
+ * Parse an effective-date phrase into a comparable Date. Handles four
  * shapes seen in the dataset:
- *   - "August 15, 2025" → exact day
- *   - "August 2025"     → first of month
- *   - "late 2025" / "early 2026" / bare "2025" → quarter-resolved year
+ *   - "August 15, 2025" / "Oct 1, 2025" → exact day
+ *   - "August 2025" / "Oct 2025"        → first of month
+ *   - "late 2025" / "early 2026"        → quarter-resolved year
+ *   - bare "2025"                       → start of year
  *
  * Returns null if no recognizable date is present. Vague phrases resolve
  * conservatively: "late YYYY" → Dec 1, "mid YYYY" → Jul 1, "early YYYY"
@@ -101,14 +111,14 @@ function extractPopulation(overview: string): string | null {
  */
 function parseEffectiveDate(phrase: string): Date | null {
   const monthDay = phrase.match(
-    /\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2}),?\s+(\d{4})\b/i,
+    new RegExp(`\\b(${MONTH_PATTERN})\\.?\\s+(\\d{1,2}),?\\s+(\\d{4})\\b`, "i"),
   )
   if (monthDay) {
     const d = new Date(`${monthDay[1]} ${monthDay[2]}, ${monthDay[3]}`)
     return isNaN(d.getTime()) ? null : d
   }
   const monthYear = phrase.match(
-    /\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{4})\b/i,
+    new RegExp(`\\b(${MONTH_PATTERN})\\.?\\s+(\\d{4})\\b`, "i"),
   )
   if (monthYear) {
     const d = new Date(`${monthYear[1]} 1, ${monthYear[2]}`)
@@ -141,20 +151,56 @@ function formatEffectiveDate(d: Date): string {
 type ThresholdChip = { value: string; caption?: string }
 
 /**
- * Find the first parseable effective-date phrase in a sentence. Recognizes
- * six lead-ins seen in the dataset: "effective", "effective as of",
- * "as of", "on or after", "starting", "beginning". The phrase window is
- * capped at 50 chars and stops at clause boundaries (`. ; ( )`). Commas
- * are deliberately allowed inside the window so "Month Day, Year" forms
- * (e.g. "August 15, 2025") survive intact — `parseEffectiveDate` itself
- * requires a year, so capturing extra trailing prose is harmless.
+ * Find the first parseable effective-date phrase in a sentence. Tries
+ * multiple lead-in patterns in priority order (most explicit first) to
+ * cover the variety of phrasings seen in the dataset:
+ *
+ *   1. Statutory effective-date verbs: "effective", "effective as of",
+ *      "as of", "on or after", "starting", "beginning".
+ *
+ *   2. Decedent-date applicability: "for decedents (dying|who died)
+ *      (in|on|after) <date>" — Michigan, DC, SC, Colorado.
+ *
+ *   3. Death-date applicability: "for deaths [occurring] (in|on|after)
+ *      <date>" — Indiana, Colorado.
+ *
+ *   4. CPI/inflation adjustment markers: "(YYYY limit)", "(YYYY threshold)",
+ *      "(YYYY inflation-adjusted threshold)" — Colorado, Maine.
+ *
+ *   5. Sentence-leading "For YYYY," — Michigan.
+ *
+ *   6. Inflation-adjusted dollar callout: "approximately $X for YYYY" —
+ *      Alabama, Maine.
+ *
+ *   7. Statutory increase from prior amount: "(increased from $X in
+ *      <date>)" / "from $X in <date>" — South Carolina, North Dakota.
+ *
+ * Each capture window stops at clause boundaries (`. ; ( )`) but allows
+ * commas so "Month Day, Year" forms survive. `parseEffectiveDate` itself
+ * requires a year, so extra trailing prose in the window is harmless.
  */
 function findEffectiveDate(s: string): Date | null {
-  const re =
-    /\b(?:effective(?:\s+as\s+of)?|as\s+of|on\s+or\s+after|starting|beginning)\s+([^.;()]{1,50})/gi
-  for (const m of s.matchAll(re)) {
-    const d = parseEffectiveDate(m[1])
-    if (d) return d
+  const patterns: RegExp[] = [
+    // 1. Statutory verbs
+    /\b(?:effective(?:\s+as\s+of)?|as\s+of|on\s+or\s+after|starting|beginning)\s+([^.;()]{1,50})/gi,
+    // 2. "for decedents (dying|who [have] died) (in|on|after) <date>"
+    /\bfor\s+decedents\s+(?:dying|who\s+(?:have\s+)?died)\s+(?:in|on|after)\s+([^.;()]{1,50})/gi,
+    // 3. "for deaths [occurring] (in|on|after) <date>"
+    /\bfor\s+deaths\s+(?:occurring\s+)?(?:in|on|after)\s+([^.;()]{1,50})/gi,
+    // 4. Inflation/CPI-tagged year inside parens: "(2025 limit|threshold|inflation-...)"
+    /\((20\d{2})\s+(?:limit|threshold|inflation[- ]adjusted)/gi,
+    // 5. Sentence-leading "For 2026, ..."
+    /^\s*For\s+(20\d{2})\s*,/gi,
+    // 6. "approximately $X for YYYY"
+    /approximately\s+\$[\d,]+\s+for\s+([^.;()]{1,40})/gi,
+    // 7. "(increased )?from $X in <date>" — captures the date the increase took effect
+    /\b(?:increased\s+)?from\s+\$[\d,]+\s+in\s+([^.;()]{1,40})/gi,
+  ]
+  for (const re of patterns) {
+    for (const m of s.matchAll(re)) {
+      const d = parseEffectiveDate(m[1])
+      if (d) return d
+    }
   }
   return null
 }
