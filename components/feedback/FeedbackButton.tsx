@@ -47,6 +47,8 @@ export function FeedbackButton({
     fieldPath ? "wrong" : "wrong",
   )
   const [suggestedValue, setSuggestedValue] = useState("")
+  const [evidenceUrl, setEvidenceUrl] = useState("")
+  const [evidenceUrlError, setEvidenceUrlError] = useState<string | null>(null)
   const [comment, setComment] = useState("")
   const [submitting, setSubmitting] = useState(false)
 
@@ -55,6 +57,8 @@ export function FeedbackButton({
     if (!open) {
       setIssueType("wrong")
       setSuggestedValue("")
+      setEvidenceUrl("")
+      setEvidenceUrlError(null)
       setComment("")
       setSubmitting(false)
     }
@@ -72,6 +76,21 @@ export function FeedbackButton({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!canSubmit) return
+
+    const trimmedEvidence = evidenceUrl.trim()
+    if (trimmedEvidence) {
+      try {
+        const parsed = new URL(trimmedEvidence)
+        if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+          setEvidenceUrlError("Use an http or https URL.")
+          return
+        }
+      } catch {
+        setEvidenceUrlError("Enter a valid URL (including https://).")
+        return
+      }
+    }
+    setEvidenceUrlError(null)
 
     const name = operatorName ?? (await ensureOperatorName())
     if (!name) {
@@ -93,6 +112,7 @@ export function FeedbackButton({
       issue_type: issueType,
       current_value: currentValue ?? null,
       suggested_value: suggestedValue.trim() || null,
+      evidence_url: trimmedEvidence || null,
       comment: comment.trim(),
       submitted_by: name,
       source_url: sourceUrl,
@@ -247,6 +267,45 @@ export function FeedbackButton({
                 }
                 className="rounded-md border border-input bg-background px-2 py-1.5 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring resize-y"
               />
+            </label>
+
+            <label className="flex flex-col gap-1">
+              <span className="text-xs font-medium text-muted-foreground">
+                Source / evidence URL{" "}
+                <span className="text-muted-foreground/70">
+                  (optional, recommended)
+                </span>
+              </span>
+              <input
+                type="url"
+                inputMode="url"
+                value={evidenceUrl}
+                onChange={(e) => {
+                  setEvidenceUrl(e.target.value)
+                  if (evidenceUrlError) setEvidenceUrlError(null)
+                }}
+                placeholder="https://lacourt.org/..."
+                className={cn(
+                  "h-9 rounded-md border bg-background px-2 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring",
+                  evidenceUrlError
+                    ? "border-destructive focus:ring-destructive/40"
+                    : "border-input",
+                )}
+                aria-invalid={evidenceUrlError ? "true" : undefined}
+                aria-describedby="feedback-evidence-help"
+              />
+              <span
+                id="feedback-evidence-help"
+                className={cn(
+                  "text-[11px] leading-snug",
+                  evidenceUrlError
+                    ? "text-destructive"
+                    : "text-muted-foreground/80",
+                )}
+              >
+                {evidenceUrlError ??
+                  "A court website, .gov page, or institution doc helps us verify faster."}
+              </span>
             </label>
 
             <label className="flex flex-col gap-1">

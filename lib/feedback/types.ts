@@ -38,6 +38,7 @@ export type FeedbackPayload = {
   issue_type: FeedbackIssueType
   current_value: string | null
   suggested_value: string | null
+  evidence_url: string | null
   comment: string
   submitted_by: string
   source_url: string

@@ -58,6 +58,26 @@ export async function POST(request: Request) {
   const comment = asString(raw.comment, 5_000)
   const submitted_by = asString(raw.submitted_by, 200)
   const suggested_value = asNullableString(raw.suggested_value, 10_000)
+  const evidence_url_raw = asNullableString(raw.evidence_url, 2_000)
+
+  let evidence_url: string | null = null
+  if (evidence_url_raw) {
+    try {
+      const parsed = new URL(evidence_url_raw)
+      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+        return NextResponse.json(
+          { error: "evidence_url must be an http or https URL" },
+          { status: 400 },
+        )
+      }
+      evidence_url = parsed.toString()
+    } catch {
+      return NextResponse.json(
+        { error: "evidence_url is not a valid URL" },
+        { status: 400 },
+      )
+    }
+  }
 
   // Require at least a comment or a suggested value so we don't get empty reports.
   if (!comment && !suggested_value) {
@@ -76,6 +96,7 @@ export async function POST(request: Request) {
     issue_type,
     current_value: asNullableString(raw.current_value, 10_000),
     suggested_value,
+    evidence_url,
     comment,
     submitted_by: submitted_by || "anonymous",
     source_url: asString(raw.source_url, 2_000),
