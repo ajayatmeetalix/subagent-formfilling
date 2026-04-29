@@ -38,8 +38,12 @@ function buildSlackMessage(payload: FeedbackPayload) {
       ? `\`${payload.field_path}\``
       : "_whole record_"
 
+  const entityDisplay = payload.entity_context
+    ? `${payload.entity_label} — ${payload.entity_context} (\`${payload.entity_slug}\`)`
+    : `${payload.entity_label} (\`${payload.entity_slug}\`)`
+
   const lines: string[] = [
-    `*Entity:* ${payload.entity_label} (\`${payload.entity_slug}\`)`,
+    `*Entity:* ${entityDisplay}`,
     `*Field:* ${fieldDisplay}`,
     `*Type:* ${issueLabel}`,
   ]
@@ -156,6 +160,7 @@ export async function POST(request: Request) {
     entity_type,
     entity_slug,
     entity_label: asString(raw.entity_label, 500) || entity_slug,
+    entity_context: asNullableString(raw.entity_context, 200),
     field_path: asNullableString(raw.field_path, 500),
     field_label: asNullableString(raw.field_label, 500),
     issue_type,

@@ -33,6 +33,12 @@ export type FeedbackPayload = {
   entity_type: FeedbackEntityType
   entity_slug: string
   entity_label: string
+  /**
+   * Optional human-readable context shown alongside the entity label, e.g.
+   * an institution category ("Life insurance company") or a county's state
+   * ("California"). Helps reviewers disambiguate entries by name alone.
+   */
+  entity_context: string | null
   field_path: string | null
   field_label: string | null
   issue_type: FeedbackIssueType

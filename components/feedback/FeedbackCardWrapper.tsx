@@ -8,6 +8,11 @@ type Props = {
   entitySlug: string
   entityLabel: string
   /**
+   * Optional context shown alongside the entity name in reports (e.g. an
+   * institution category or a county's state).
+   */
+  entityContext?: string | null
+  /**
    * Dotted field path that identifies the card section, e.g. "fees" or
    * "courthouse". Used so reports aggregate per section in the sheet.
    */
@@ -28,6 +33,7 @@ export function FeedbackCardWrapper({
   entityType,
   entitySlug,
   entityLabel,
+  entityContext = null,
   fieldPath,
   fieldLabel,
   children,
@@ -40,6 +46,7 @@ export function FeedbackCardWrapper({
           entityType={entityType}
           entitySlug={entitySlug}
           entityLabel={entityLabel}
+          entityContext={entityContext}
           fieldPath={fieldPath}
           fieldLabel={fieldLabel}
           variant="card"

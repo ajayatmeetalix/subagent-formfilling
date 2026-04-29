@@ -20,6 +20,11 @@ type Props = {
   entityType: FeedbackEntityType
   entitySlug: string
   entityLabel: string
+  /**
+   * Optional context to disambiguate the entity in reports — e.g. an
+   * institution's category ("Life insurance company") or a county's state.
+   */
+  entityContext?: string | null
   fieldPath?: string | null
   fieldLabel?: string | null
   currentValue?: string | null
@@ -33,6 +38,7 @@ export function FeedbackButton({
   entityType,
   entitySlug,
   entityLabel,
+  entityContext = null,
   fieldPath = null,
   fieldLabel = null,
   currentValue = null,
@@ -107,6 +113,7 @@ export function FeedbackButton({
       entity_type: entityType,
       entity_slug: entitySlug,
       entity_label: entityLabel,
+      entity_context: entityContext?.trim() || null,
       field_path: fieldPath,
       field_label: fieldLabel,
       issue_type: issueType,
@@ -209,6 +216,12 @@ export function FeedbackButton({
                 </p>
                 <p className="text-xs text-muted-foreground truncate">
                   <span className="truncate">{entityLabel}</span>
+                  {entityContext && (
+                    <>
+                      <span className="text-muted-foreground/50"> · </span>
+                      <span className="truncate">{entityContext}</span>
+                    </>
+                  )}
                   <span className="text-muted-foreground/50"> · </span>
                   <span>{scopeLabel}</span>
                 </p>
