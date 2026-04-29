@@ -46,6 +46,7 @@ export function InstitutionDetailPanel({ institution }: Props) {
 
   const entitySlug = institution.slug ?? institution.institution_name
   const entityLabel = institution.institution_name
+  const entityContext = institution.category ?? null
 
   const hasContact =
     Boolean(institution.estate_phone) ||
@@ -94,6 +95,7 @@ export function InstitutionDetailPanel({ institution }: Props) {
                 entityType="institution"
                 entitySlug={entitySlug}
                 entityLabel={entityLabel}
+                entityContext={entityContext}
                 variant="entity"
               />
             </div>
@@ -109,6 +111,7 @@ export function InstitutionDetailPanel({ institution }: Props) {
               entityType="institution"
               entitySlug={entitySlug}
               entityLabel={entityLabel}
+              entityContext={entityContext}
               fieldPath="contact"
               fieldLabel="Contact"
             >
@@ -122,6 +125,7 @@ export function InstitutionDetailPanel({ institution }: Props) {
               entityType="institution"
               entitySlug={entitySlug}
               entityLabel={entityLabel}
+              entityContext={entityContext}
               fieldPath="overview"
               fieldLabel="Overview"
             >
@@ -138,6 +142,7 @@ export function InstitutionDetailPanel({ institution }: Props) {
               entityType="institution"
               entitySlug={entitySlug}
               entityLabel={entityLabel}
+              entityContext={entityContext}
               fieldPath="notification_process"
               fieldLabel="Notification process"
             >
@@ -156,6 +161,7 @@ export function InstitutionDetailPanel({ institution }: Props) {
               entityType="institution"
               entitySlug={entitySlug}
               entityLabel={entityLabel}
+              entityContext={entityContext}
               fieldPath="required_documents"
               fieldLabel="Required documents"
             >
@@ -173,6 +179,7 @@ export function InstitutionDetailPanel({ institution }: Props) {
               entityType="institution"
               entitySlug={entitySlug}
               entityLabel={entityLabel}
+              entityContext={entityContext}
               fieldPath="account_types"
               fieldLabel="Account types"
             >
@@ -186,6 +193,7 @@ export function InstitutionDetailPanel({ institution }: Props) {
               entityType="institution"
               entitySlug={entitySlug}
               entityLabel={entityLabel}
+              entityContext={entityContext}
               fieldPath="timelines"
               fieldLabel="Timelines"
             >
@@ -202,6 +210,7 @@ export function InstitutionDetailPanel({ institution }: Props) {
               entityType="institution"
               entitySlug={entitySlug}
               entityLabel={entityLabel}
+              entityContext={entityContext}
               fieldPath="state_considerations"
               fieldLabel="State considerations"
             >
@@ -219,6 +228,7 @@ export function InstitutionDetailPanel({ institution }: Props) {
               entityType="institution"
               entitySlug={entitySlug}
               entityLabel={entityLabel}
+              entityContext={entityContext}
               fieldPath="tips_and_pitfalls"
               fieldLabel="Tips and pitfalls"
             >
@@ -235,6 +245,7 @@ export function InstitutionDetailPanel({ institution }: Props) {
               entityType="institution"
               entitySlug={entitySlug}
               entityLabel={entityLabel}
+              entityContext={entityContext}
               fieldPath="faq"
               fieldLabel="FAQ"
             >
