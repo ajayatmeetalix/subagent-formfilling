@@ -12,6 +12,18 @@ export interface FlagPayload {
   flaggedBy: string
   appUrl?: string
   messageTs?: string
+  /**
+   * The user's proposed correct value, if they provided one. When set, the
+   * Research Agent treats this as a hypothesis to verify rather than running
+   * an open-ended search.
+   */
+  suggestedValue?: string
+  /**
+   * The user's supplied evidence URL, if they provided one. When set, the
+   * agent prefers fetching/searching this source first before broader web
+   * search.
+   */
+  sourceUrl?: string
 }
 
 export interface ResearchFinding {
@@ -75,9 +87,51 @@ When given a flagged record, use web search to find the correct current informat
 Always prefer official sources: company websites for institutions, .gov or official
 court sites for jurisdictions.
 
-You must respond with valid JSON only. Do not include any text outside the JSON object.`
+You must respond with valid JSON only. Do not include any text outside the JSON object.
+
+You MUST use the web search tool to find official court documentation, state statutes, or institution pages. Prioritize official \`.gov\` sites and primary sources over third-party guides. If the user provides a \`sourceUrl\`, fetch and verify against that specific URL first before broader search.`
+
+function buildTaskInstructions(payload: FlagPayload): string {
+  const hasSuggested = Boolean(payload.suggestedValue?.trim())
+  const hasSource = Boolean(payload.sourceUrl?.trim())
+
+  // Validator mode: user has both a candidate answer AND a source.
+  if (hasSuggested && hasSource) {
+    return `The user has supplied BOTH a suggested value and a source URL.
+Act as a Validator:
+1. First, visit/search the supplied source: ${payload.sourceUrl}
+2. Determine whether that source SUPPORTS, CONTRADICTS, or is SILENT ON the suggested value: "${payload.suggestedValue}".
+3. If the source supports the suggested value, set correctValue to the suggested value and cite the supplied source.
+4. If the source contradicts the suggested value or is silent on it, fall back to broader web search for primary sources, and report what they say.
+5. Set isCorrect to true only if the suggested value matches what we currently have AND the source confirms it.`
+  }
+
+  // Hypothesis mode: candidate answer but no source.
+  if (hasSuggested && !hasSource) {
+    return `The user has supplied a suggested value but no source.
+Treat "${payload.suggestedValue}" as a hypothesis:
+1. Search for primary sources (official sites, statutes, court pages) that confirm or refute it.
+2. Report what those primary sources say in correctValue.
+3. Cite the strongest primary source you find.`
+  }
+
+  // Extraction mode: source but no candidate answer.
+  if (!hasSuggested && hasSource) {
+    return `The user has supplied a source URL but no suggested value.
+1. Fetch/search the supplied source: ${payload.sourceUrl}
+2. Extract whatever that page says about the flagged field.
+3. Treat the extracted value as the candidate answer for correctValue.
+4. Cite the supplied URL as the source.`
+  }
+
+  // Open-ended search: nothing supplied.
+  return `The user has not supplied a suggested value or source.
+Run an open-ended search for ground truth using primary sources.`
+}
 
 function buildResearchPrompt(payload: FlagPayload): string {
+  const taskInstructions = buildTaskInstructions(payload)
+
   if (payload.recordType === "institution") {
     return `A user flagged this record in our estate settlement knowledge base:
 
@@ -85,10 +139,14 @@ Entity: ${payload.entityName} (${payload.entityId})
 Category: ${payload.category ?? "Unknown"}
 Field flagged: ${payload.fieldName}
 Current value in our system: ${payload.currentValue ?? "Not recorded"}
-User comment: ${payload.comment}
+User suggested value: ${payload.suggestedValue ?? "(not provided)"}
+User source URL: ${payload.sourceUrl ?? "(not provided)"}
+User comment: ${payload.comment || "(none)"}
 
-Search the web for the correct current value of ${payload.entityName}'s
-${payload.fieldName} as it relates to estate settlement or death claims processing.
+${taskInstructions}
+
+The field is about ${payload.entityName}'s ${payload.fieldName} as it relates
+to estate settlement or death claims processing.
 
 Return a JSON object matching the required schema.
 Set isCorrect to true only if the current value is confirmed accurate.
@@ -100,14 +158,31 @@ Set isCorrect to false if the value needs updating or could not be confirmed.`
 Jurisdiction: ${payload.entityName}
 Field flagged: ${payload.fieldName}
 Current value in our system: ${payload.currentValue ?? "Not recorded"}
-User comment: ${payload.comment}
+User suggested value: ${payload.suggestedValue ?? "(not provided)"}
+User source URL: ${payload.sourceUrl ?? "(not provided)"}
+User comment: ${payload.comment || "(none)"}
 
-Search the web for the correct current value of this probate rule.
+${taskInstructions}
+
 Prefer official state statutes, legislature websites, or official court sites.
 
 Return a JSON object matching the required schema.
 Set isCorrect to true only if the current value is confirmed accurate.
 Set isCorrect to false if the value needs updating or could not be confirmed.`
+}
+
+function safeDomain(url: string | undefined): string | undefined {
+  if (!url) return undefined
+  try {
+    return new URL(url).hostname
+  } catch {
+    return undefined
+  }
+}
+
+function isMatch(a: string | undefined, b: string | undefined): boolean {
+  if (!a || !b) return false
+  return a.trim().toLowerCase() === b.trim().toLowerCase()
 }
 
 // Coerces the SDK's `string | Array<ContentItem> | any | null` content shape
@@ -190,12 +265,52 @@ async function postErrorReply(messageTs: string): Promise<void> {
   ])
 }
 
+/**
+ * Build a "User vs. Agent" comparison block, but only when the user supplied
+ * either a suggestedValue or a sourceUrl. Returns null when there's nothing
+ * to compare so the caller can omit it.
+ */
+function buildComparisonBlock(
+  payload: FlagPayload,
+  finding: ResearchFinding,
+): unknown | null {
+  const hasUserSuggested = Boolean(payload.suggestedValue?.trim())
+  const hasUserSource = Boolean(payload.sourceUrl?.trim())
+  if (!hasUserSuggested && !hasUserSource) return null
+
+  const lines: string[] = []
+
+  if (hasUserSuggested) {
+    lines.push(`*User suggested:* \`${payload.suggestedValue}\``)
+  }
+  if (hasUserSource) {
+    const userDomain = safeDomain(payload.sourceUrl) ?? payload.sourceUrl!
+    lines.push(`*User source:* <${payload.sourceUrl}|${userDomain}>`)
+  }
+
+  lines.push(`*Agent verified:* \`${finding.correctValue}\``)
+  if (finding.source) {
+    const agentDomain = safeDomain(finding.source) ?? finding.source
+    lines.push(`*Agent source:* <${finding.source}|${agentDomain}>`)
+  }
+
+  if (hasUserSuggested) {
+    const agreed = isMatch(payload.suggestedValue, finding.correctValue)
+    lines.push(`*Match:* ${agreed ? "✅ Agreed" : "⚠️ Diverged"}`)
+  }
+
+  return {
+    type: "section",
+    text: { type: "mrkdwn", text: lines.join("\n") },
+  }
+}
+
 function buildConfirmedBlocks(
   payload: FlagPayload,
   finding: ResearchFinding,
   modelUsed: string,
 ): unknown[] {
-  return [
+  const blocks: unknown[] = [
     {
       type: "section",
       text: { type: "mrkdwn", text: "🤖 *Research Agent findings*" },
@@ -207,6 +322,12 @@ function buildConfirmedBlocks(
         text: `✅ *Current value confirmed correct*\n\`${payload.currentValue ?? "(none)"}\``,
       },
     },
+  ]
+
+  const comparison = buildComparisonBlock(payload, finding)
+  if (comparison) blocks.push(comparison)
+
+  blocks.push(
     {
       type: "section",
       text: {
@@ -227,7 +348,9 @@ function buildConfirmedBlocks(
         },
       ],
     },
-  ]
+  )
+
+  return blocks
 }
 
 function buildUpdateBlocks(
@@ -235,7 +358,7 @@ function buildUpdateBlocks(
   finding: ResearchFinding,
   modelUsed: string,
 ): unknown[] {
-  return [
+  const blocks: unknown[] = [
     {
       type: "section",
       text: { type: "mrkdwn", text: "🤖 *Research Agent findings*" },
@@ -255,6 +378,12 @@ function buildUpdateBlocks(
         },
       ],
     },
+  ]
+
+  const comparison = buildComparisonBlock(payload, finding)
+  if (comparison) blocks.push(comparison)
+
+  blocks.push(
     {
       type: "section",
       text: {
@@ -275,7 +404,9 @@ function buildUpdateBlocks(
         },
       ],
     },
-  ]
+  )
+
+  return blocks
 }
 
 export async function researchFlag(payload: FlagPayload): Promise<void> {
@@ -312,15 +443,22 @@ export async function researchFlag(payload: FlagPayload): Promise<void> {
         chatRequest: {
           // Passing a `models` array makes OpenRouter automatically fall back
           // through the list if the first one is unavailable or rate-limited.
-          models: ["anthropic/claude-3.5-sonnet", "openai/gpt-4o"],
+          // These slugs are exact OpenRouter slugs — do not "normalize"
+          // punctuation, wrong slugs cause silent fallthrough.
+          models: [
+            "google/gemini-pro-latest",
+            "anthropic/claude-sonnet-4.6",
+            "openai/gpt-4o",
+          ],
           messages: [
             { role: "system", content: systemPrompt },
             { role: "user", content: buildResearchPrompt(payload) },
           ],
           // Web search is exposed through the SDK as a plugin, not as a tool.
           // The legacy spec's `tools: [{ type: 'openrouter:web_search' }]`
-          // is converted server-side to this same plugin entry.
-          plugins: [{ id: "web", maxResults: 5 }],
+          // is converted server-side to this same plugin entry. 10 results
+          // gives the model more surface area to find primary sources.
+          plugins: [{ id: "web", maxResults: 10 }],
           responseFormat: {
             type: "json_schema",
             jsonSchema: {
