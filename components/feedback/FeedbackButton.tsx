@@ -53,8 +53,8 @@ export function FeedbackButton({
     fieldPath ? "wrong" : "wrong",
   )
   const [suggestedValue, setSuggestedValue] = useState("")
-  const [evidenceUrl, setEvidenceUrl] = useState("")
-  const [evidenceUrlError, setEvidenceUrlError] = useState<string | null>(null)
+  const [sourceUrl, setSourceUrl] = useState("")
+  const [sourceUrlError, setSourceUrlError] = useState<string | null>(null)
   const [comment, setComment] = useState("")
   const [submitting, setSubmitting] = useState(false)
 
@@ -63,8 +63,8 @@ export function FeedbackButton({
     if (!open) {
       setIssueType("wrong")
       setSuggestedValue("")
-      setEvidenceUrl("")
-      setEvidenceUrlError(null)
+      setSourceUrl("")
+      setSourceUrlError(null)
       setComment("")
       setSubmitting(false)
     }
@@ -83,20 +83,20 @@ export function FeedbackButton({
     e.preventDefault()
     if (!canSubmit) return
 
-    const trimmedEvidence = evidenceUrl.trim()
-    if (trimmedEvidence) {
+    const trimmedSource = sourceUrl.trim()
+    if (trimmedSource) {
       try {
-        const parsed = new URL(trimmedEvidence)
+        const parsed = new URL(trimmedSource)
         if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-          setEvidenceUrlError("Use an http or https URL.")
+          setSourceUrlError("Use an http or https URL.")
           return
         }
       } catch {
-        setEvidenceUrlError("Enter a valid URL (including https://).")
+        setSourceUrlError("Enter a valid URL (including https://).")
         return
       }
     }
-    setEvidenceUrlError(null)
+    setSourceUrlError(null)
 
     const name = operatorName ?? (await ensureOperatorName())
     if (!name) {
@@ -109,16 +109,13 @@ export function FeedbackButton({
     const pageUrl =
       typeof window !== "undefined" ? window.location.href : ""
 
-    // Combine the user's free-text comment with the suggested value and
-    // evidence URL collected by this modal — FlagPayload has no dedicated
-    // fields for those, and the spec says not to add new UI fields.
     const trimmedSuggested = suggestedValue.trim()
     const trimmedComment = comment.trim()
-    const commentParts: string[] = []
-    if (trimmedComment) commentParts.push(trimmedComment)
-    if (trimmedSuggested) commentParts.push(`Suggested value: ${trimmedSuggested}`)
-    if (trimmedEvidence) commentParts.push(`Evidence: ${trimmedEvidence}`)
 
+    // The wire contract (FlagPayload) now has dedicated `suggestedValue`
+    // and `sourceUrl` fields, so we send them as top-level JSON instead of
+    // concatenating into `comment`. The comment field carries only the
+    // user's free-text explanation.
     const payload: FlagPayload = {
       entityId: entitySlug,
       entityName: entityLabel,
@@ -127,9 +124,11 @@ export function FeedbackButton({
       fieldName: fieldLabel || fieldPath || "whole record",
       currentValue: currentValue ?? undefined,
       flagType: ISSUE_TYPE_LABELS[issueType],
-      comment: commentParts.join("\n\n"),
+      comment: trimmedComment,
       flaggedBy: name,
       appUrl: pageUrl || undefined,
+      suggestedValue: trimmedSuggested || undefined,
+      sourceUrl: trimmedSource || undefined,
     }
 
     try {
@@ -299,31 +298,31 @@ export function FeedbackButton({
               <input
                 type="url"
                 inputMode="url"
-                value={evidenceUrl}
+                value={sourceUrl}
                 onChange={(e) => {
-                  setEvidenceUrl(e.target.value)
-                  if (evidenceUrlError) setEvidenceUrlError(null)
+                  setSourceUrl(e.target.value)
+                  if (sourceUrlError) setSourceUrlError(null)
                 }}
                 placeholder="https://lacourt.org/..."
                 className={cn(
                   "h-9 rounded-md border bg-background px-2 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring",
-                  evidenceUrlError
+                  sourceUrlError
                     ? "border-destructive focus:ring-destructive/40"
                     : "border-input",
                 )}
-                aria-invalid={evidenceUrlError ? "true" : undefined}
-                aria-describedby="feedback-evidence-help"
+                aria-invalid={sourceUrlError ? "true" : undefined}
+                aria-describedby="feedback-source-help"
               />
               <span
-                id="feedback-evidence-help"
+                id="feedback-source-help"
                 className={cn(
                   "text-[11px] leading-snug",
-                  evidenceUrlError
+                  sourceUrlError
                     ? "text-destructive"
                     : "text-muted-foreground/80",
                 )}
               >
-                {evidenceUrlError ??
+                {sourceUrlError ??
                   "A court website, .gov page, or institution doc helps us verify faster."}
               </span>
             </label>

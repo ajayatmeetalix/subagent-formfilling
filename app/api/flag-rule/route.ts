@@ -54,6 +54,29 @@ export async function POST(request: Request) {
     )
   }
 
+  const suggestedValue = asOptionalString(raw.suggestedValue, 10_000)
+  const sourceUrl = asOptionalString(raw.sourceUrl, 2_000)
+
+  // If sourceUrl was provided as a non-empty string, it MUST be a
+  // well-formed http/https URL. Reject malformed URLs at the boundary so
+  // we never hand a garbage value to the research agent.
+  if (sourceUrl !== undefined) {
+    try {
+      const parsed = new URL(sourceUrl)
+      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+        return NextResponse.json(
+          { error: "sourceUrl must be an http or https URL" },
+          { status: 400 },
+        )
+      }
+    } catch {
+      return NextResponse.json(
+        { error: "sourceUrl is not a valid URL" },
+        { status: 400 },
+      )
+    }
+  }
+
   const payload: FlagPayload = {
     entityId,
     entityName,
@@ -65,6 +88,8 @@ export async function POST(request: Request) {
     comment,
     flaggedBy,
     appUrl: asOptionalString(raw.appUrl, 2_000),
+    suggestedValue,
+    sourceUrl,
   }
 
   const botToken = process.env.SLACK_BOT_TOKEN
@@ -84,7 +109,7 @@ export async function POST(request: Request) {
     ? `<${payload.appUrl}|view in app>`
     : "no app url"
 
-  const blocks = [
+  const blocks: unknown[] = [
     {
       type: "header",
       text: {
@@ -104,6 +129,45 @@ export async function POST(request: Request) {
         { type: "mrkdwn", text: `*Type:*\n${payload.flagType}` },
       ],
     },
+  ]
+
+  if (payload.currentValue) {
+    blocks.push({
+      type: "section",
+      text: {
+        type: "mrkdwn",
+        text: `*Current Value:*\n\`${payload.currentValue}\``,
+      },
+    })
+  }
+
+  // Surface the user's suggested value and evidence URL as their own
+  // fields so reviewers see them at a glance, instead of being buried in
+  // the free-text comment.
+  if (payload.suggestedValue || payload.sourceUrl) {
+    const fields: Array<{ type: "mrkdwn"; text: string }> = []
+    if (payload.suggestedValue) {
+      fields.push({
+        type: "mrkdwn",
+        text: `*Suggested Value:*\n\`${payload.suggestedValue}\``,
+      })
+    }
+    if (payload.sourceUrl) {
+      let domain = payload.sourceUrl
+      try {
+        domain = new URL(payload.sourceUrl).hostname
+      } catch {
+        // Already validated above, but stay defensive on render.
+      }
+      fields.push({
+        type: "mrkdwn",
+        text: `*Source / Evidence URL:*\n<${payload.sourceUrl}|${domain}>`,
+      })
+    }
+    blocks.push({ type: "section", fields })
+  }
+
+  blocks.push(
     {
       type: "section",
       text: {
@@ -120,7 +184,7 @@ export async function POST(request: Request) {
         },
       ],
     },
-  ]
+  )
 
   let slackData: { ok?: boolean; ts?: string; error?: string } | null = null
   try {
