@@ -445,8 +445,14 @@ export async function researchFlag(payload: FlagPayload): Promise<void> {
           // through the list if the first one is unavailable or rate-limited.
           // These slugs are exact OpenRouter slugs — do not "normalize"
           // punctuation, wrong slugs cause silent fallthrough.
+          //
+          // The `~` prefix is OpenRouter's alias notation for the
+          // current "latest" pointer of a model family (e.g. `~google/
+          // gemini-pro-latest` resolves to whatever Google's current
+          // top-tier Gemini Pro is). Without the `~`, OpenRouter rejects
+          // the slug with `is not a valid model ID`.
           models: [
-            "google/gemini-pro-latest",
+            "~google/gemini-pro-latest",
             "anthropic/claude-sonnet-4.6",
             "openai/gpt-4o",
           ],
