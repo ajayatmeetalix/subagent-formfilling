@@ -443,28 +443,15 @@ export async function researchFlag(payload: FlagPayload): Promise<void> {
         chatRequest: {
           // Passing a `models` array makes OpenRouter automatically fall back
           // through the list if the first one is unavailable or rate-limited.
-          // These slugs are exact OpenRouter slugs — do not "normalize"
-          // punctuation, wrong slugs cause silent fallthrough.
-          //
-          // The `~` prefix is OpenRouter's alias notation for the
-          // current "latest" pointer of a model family (e.g. `~google/
-          // gemini-pro-latest` resolves to whatever Google's current
-          // top-tier Gemini Pro is). Without the `~`, OpenRouter rejects
-          // the slug with `is not a valid model ID`.
-          models: [
-            "~google/gemini-pro-latest",
-            "anthropic/claude-sonnet-4.6",
-            "openai/gpt-4o",
-          ],
+          models: ["anthropic/claude-3.5-sonnet", "openai/gpt-4o"],
           messages: [
             { role: "system", content: systemPrompt },
             { role: "user", content: buildResearchPrompt(payload) },
           ],
           // Web search is exposed through the SDK as a plugin, not as a tool.
           // The legacy spec's `tools: [{ type: 'openrouter:web_search' }]`
-          // is converted server-side to this same plugin entry. 10 results
-          // gives the model more surface area to find primary sources.
-          plugins: [{ id: "web", maxResults: 10 }],
+          // is converted server-side to this same plugin entry.
+          plugins: [{ id: "web", maxResults: 5 }],
           responseFormat: {
             type: "json_schema",
             jsonSchema: {
